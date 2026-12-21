@@ -4,22 +4,22 @@
  */
 
 export const DREAM_THEMES = [
-  { id: 'obsidian', label: 'Obsidian Gold' },
-  { id: 'midnight', label: 'Midnight Cyan' },
-  { id: 'abyssal', label: 'Abyssal Violet' },
-  { id: 'amber', label: 'Amber Atelier' },
-  { id: 'emerald', label: 'Emerald Relic' },
-  { id: 'crimson', label: 'Crimson Velvet' },
-  { id: 'indigo', label: 'Indigo Astral' },
-  { id: 'cobalt', label: 'Cobalt Prism' },
-  { id: 'slate', label: 'Slate Studio' },
-  { id: 'bronze', label: 'Bronze Forge' },
-  { id: 'jade', label: 'Jade Temple' },
-  { id: 'dusk', label: 'Dusk Rose' },
-  { id: 'parchment', label: 'Parchment Light' },
-  { id: 'ivory', label: 'Ivory Studio' },
-  { id: 'sandstone', label: 'Sandstone Warm' },
-  { id: 'high-contrast', label: 'High Contrast AAA' }
+  { id: 'damascus_oud', label: 'Damascus Oud' },
+  { id: 'cairo_night', label: 'Cairo Night' },
+  { id: 'istanbul_ebony', label: 'Istanbul Ebony' },
+  { id: 'baghdad_cedar', label: 'Baghdad Cedar' },
+  { id: 'isfahan_lapis', label: 'Isfahan Lapis' },
+  { id: 'aleppo_obsidian', label: 'Aleppo Obsidian' },
+  { id: 'chiaroscuro', label: 'Chiaroscuro AAA' },
+  { id: 'samarqand_teal', label: 'Samarqand Teal' },
+  { id: 'fez_ivory', label: 'Fez Ivory (Claro)' },
+  { id: 'tezhip_parchment', label: 'Tezhip Parchment (Claro)' },
+  { id: 'kufic_linen', label: 'Kufic Linen (Claro)' },
+  { id: 'andalus_sand', label: 'Andalus Sand (Claro)' },
+  { id: 'cordoba_stone', label: 'Cordoba Stone (Claro)' },
+  { id: 'nile_papyrus', label: 'Nile Papyrus (Claro)' },
+  { id: 'levant_marble', label: 'Levant Marble (Claro)' },
+  { id: 'bosphorus_day', label: 'Bosphorus Day (Claro)' }
 ];
 
 export const DREAM_LANGS = {

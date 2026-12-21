@@ -20,11 +20,11 @@ export function sanitizeUntrustedJson(value, depth = 0) {
   return Object.assign({}, clean);
 }
 
-export function buildSuiteSayrPack({ name, bpm, macroX, macroY, binaural, setlist, theme, lang }) {
+export function buildSuiteSayrPack({ name, bpm, macroX, macroY, binaural, setlist, theme, lang, scalaPreset }) {
   return {
     schema: 'sayrpack/v3',
     app: 'sayr-dream-suite',
-    version: '2.2.0',
+    version: '2.6.1',
     name: String(name || 'Dream Suite Session').slice(0, 80),
     createdAt: new Date().toISOString(),
     studio: {
@@ -32,8 +32,9 @@ export function buildSuiteSayrPack({ name, bpm, macroX, macroY, binaural, setlis
       macroX: Number.isFinite(macroX) ? macroX : 0.5,
       macroY: Number.isFinite(macroY) ? macroY : 0.5,
       binaural: sanitizeUntrustedJson(binaural || {}),
-      theme: String(theme || 'obsidian'),
-      lang: String(lang || 'pt')
+      theme: String(theme || 'damascus_oud'),
+      lang: String(lang || 'pt'),
+      scalaPreset: String(scalaPreset || '24-tet')
     },
     setlist: sanitizeUntrustedJson(Array.isArray(setlist) ? setlist : [])
   };

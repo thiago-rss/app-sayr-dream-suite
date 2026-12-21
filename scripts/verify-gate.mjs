@@ -12,6 +12,7 @@ const requiredFiles = [
   'sw.js',
   'manifest.webmanifest',
   'assets/icon.svg',
+  'assets/wasm/manifest.json',
   'README.md',
   'RELEASE_CHECKLIST.md',
   '.nojekyll',
@@ -36,6 +37,7 @@ const requiredFiles = [
   'scripts/install-hooks.mjs',
   'desktop/tauri.conf.json',
   'desktop/src-tauri/Cargo.toml',
+  'desktop/src-tauri/build.rs',
   'desktop/src-tauri/src/lib.rs',
   'desktop/src-tauri/src/sayr_dsp_ffi.rs',
   'native/auv3/SayrDreamDSPKernel.hpp',
@@ -69,7 +71,7 @@ for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 
 
 const sw = fs.readFileSync('sw.js', 'utf8');
 check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
-check(sw.includes(`CACHE_NAME = '${SLUG}-v6'`), `sw.js sem CACHE_NAME '${SLUG}-v6'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v7'`), `sw.js sem CACHE_NAME '${SLUG}-v7'`);
 
 const html = fs.readFileSync('index.html', 'utf8');
 const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
@@ -89,4 +91,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.6.0, PWA v6, ⌘K + 3 Perfis, SSOT, WASM Bridge, Tauri FFI + AUv3 C++20, CSP estrita, zero innerHTML).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.6.1, PWA v7, 16 Temas Canônicos, ⌘K + Iframe, WASM Zero-404, Tauri Loopback + build.rs, SSOT, CSP estrita).`);

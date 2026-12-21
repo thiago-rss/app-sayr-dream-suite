@@ -83,12 +83,22 @@ pub fn list_audio_midi_devices() -> DeviceInventory {
     }
 }
 
+fn is_loopback_target(target: &str) -> bool {
+    let trimmed = target.trim().to_ascii_lowercase();
+    trimmed.starts_with("127.0.0.1:")
+        || trimmed.starts_with("localhost:")
+        || trimmed.starts_with("[::1]:")
+}
+
 #[tauri::command]
 pub fn send_osc_udp(
     target: String,
     address: String,
     args: Vec<serde_json::Value>,
 ) -> Result<usize, String> {
+    if !is_loopback_target(&target) {
+        return Err("OSC UDP restrito a enderecos loopback (127.0.0.1, localhost ou [::1])".to_string());
+    }
     let payload = serde_json::json!({
         "protocol": "osc/1.0",
         "address": address,
@@ -107,6 +117,9 @@ pub fn sync_tuning_mts_esp(
     scale_name: String,
     table_hz: Vec<f64>,
 ) -> Result<usize, String> {
+    if !is_loopback_target(&target) {
+        return Err("MTS-ESP UDP restrito a enderecos loopback (127.0.0.1, localhost ou [::1])".to_string());
+    }
     if table_hz.len() != 128 {
         return Err(format!(
             "Tabela MTS-ESP deve conter exatamente 128 frequências (recebido: {})",

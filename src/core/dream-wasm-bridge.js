@@ -1,10 +1,15 @@
 /**
  * dream-wasm-bridge.js — Ponte Híbrida C++20 WASM + AudioWorklet com fallback transparente.
  * Em paridade com sayrWasmWorkletBridge.js (Sayr Audio Labs Fase 10C).
+ * Verifica primeiro assets/wasm/manifest.json (HTTP 200) para evitar 404 em deploys zero-build.
  */
 
 export class DreamWasmBridge {
-  constructor({ wasmUrl = './assets/wasm/sayr-dream-dsp.wasm' } = {}) {
+  constructor({
+    manifestUrl = './assets/wasm/manifest.json',
+    wasmUrl = './assets/wasm/sayr-dream-dsp.wasm'
+  } = {}) {
+    this.manifestUrl = manifestUrl;
     this.wasmUrl = wasmUrl;
     this.mode = 'audioworklet-fallback';
     this.instance = null;
@@ -17,7 +22,20 @@ export class DreamWasmBridge {
       return this.status();
     }
     try {
-      const res = await fetchImpl(this.wasmUrl);
+      const mRes = await fetchImpl(this.manifestUrl);
+      if (!mRes || !mRes.ok) {
+        this.mode = 'audioworklet-fallback';
+        return this.status();
+      }
+      const manifest = await mRes.json();
+      if (!manifest || manifest.wasmBuilt !== true) {
+        this.mode = 'audioworklet-fallback';
+        return this.status();
+      }
+      const targetUrl = typeof manifest.binary === 'string' && manifest.binary.startsWith('./')
+        ? manifest.binary
+        : this.wasmUrl;
+      const res = await fetchImpl(targetUrl);
       if (!res || !res.ok) {
         this.mode = 'audioworklet-fallback';
         return this.status();
@@ -39,6 +57,7 @@ export class DreamWasmBridge {
       mode: this.mode,
       wasmActive: this.mode === 'cpp20-wasm',
       wasmUrl: this.wasmUrl,
+      manifestUrl: this.manifestUrl,
       fallback: 'AudioWorklet JS (Zero-Build)'
     };
   }

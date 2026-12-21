@@ -189,7 +189,29 @@ test('Command Palette (⌘K), 3 Perfis de Onboarding e DreamWasmBridge fallback'
   assert.ok(hits[0].title.includes('Oudista'));
 
   const wasm = new DreamWasmBridge();
-  const st = await wasm.init(async () => ({ ok: false }));
+  const st = await wasm.init(async (url) => {
+    assert.ok(url.includes('manifest.json'), 'Deve consultar manifest.json antes do binário .wasm');
+    return { ok: true, json: async () => ({ wasmBuilt: false }) };
+  });
   assert.equal(st.mode, 'audioworklet-fallback');
   assert.equal(st.wasmActive, false);
+});
+
+test('v2.6.1 Hardening & UX: importSession, 16 temas canônicos, scalaPreset e Tauri loopback + build.rs', () => {
+  assert.ok(DREAM_THEMES.some((t) => t.id === 'damascus_oud'));
+  assert.ok(DREAM_THEMES.some((t) => t.id === 'bosphorus_day'));
+
+  const pack = buildSuiteSayrPack({ name: 'Maqam', bpm: 92, scalaPreset: 'hijaz-just' });
+  assert.equal(pack.studio.scalaPreset, 'hijaz-just');
+
+  const rec = new SuiteSessionRecorder();
+  const count = rec.importSession(JSON.stringify({
+    schema: 'sayrsession/v1',
+    events: [{ tMs: 0, type: 'clock', payload: { bpm: 96 } }, { tMs: 250, type: 'macro', payload: { x: 0.4, y: 0.6 } }]
+  }));
+  assert.equal(count, 2);
+
+  const rustSrc = fs.readFileSync(new URL('../desktop/src-tauri/src/lib.rs', import.meta.url), 'utf8');
+  assert.ok(rustSrc.includes('fn is_loopback_target'));
+  assert.ok(fs.existsSync(new URL('../desktop/src-tauri/build.rs', import.meta.url)));
 });

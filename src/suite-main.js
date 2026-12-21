@@ -96,7 +96,7 @@ const state = {
   primaryApp: 'tape',
   secondaryApp: 'kinetix',
   layout: 'single',
-  theme: 'obsidian',
+  theme: 'damascus_oud',
   lang: 'pt',
   macroX: 0.5,
   macroY: 0.5,
@@ -125,7 +125,7 @@ function initThemeAndLang() {
     }
     try {
       const savedTheme = localStorage.getItem('sayr-dream-suite:theme');
-      if (savedTheme) state.theme = savedTheme;
+      if (savedTheme && DREAM_THEMES.some((t) => t.id === savedTheme)) state.theme = savedTheme;
     } catch { /* ignore */ }
     selTheme.value = state.theme;
     applyTheme(state.theme, false);
@@ -519,7 +519,8 @@ function captureCurrentPack() {
     binaural: state.binaural,
     setlist: setlist.cues,
     theme: state.theme,
-    lang: state.lang
+    lang: state.lang,
+    scalaPreset: selScalaPreset?.value || '24-tet'
   });
 }
 
@@ -537,13 +538,17 @@ function applySuitePack(pack) {
       Object.assign(state.binaural, pack.studio.binaural);
       broadcastBinaural();
     }
-    if (pack.studio.theme && selTheme) {
+    if (pack.studio.theme && selTheme && DREAM_THEMES.some((t) => t.id === pack.studio.theme)) {
       selTheme.value = pack.studio.theme;
       applyTheme(pack.studio.theme, true);
     }
     if (pack.studio.lang && selLang) {
       selLang.value = pack.studio.lang;
       applyLang(pack.studio.lang);
+    }
+    if (pack.studio.scalaPreset && SCALA_PRESETS[pack.studio.scalaPreset]) {
+      if (selScalaPreset) selScalaPreset.value = pack.studio.scalaPreset;
+      applyScalaTuning(SCALA_PRESETS[pack.studio.scalaPreset]);
     }
   }
   if (Array.isArray(pack.setlist) && pack.setlist.length > 0) {
@@ -624,7 +629,7 @@ function renderDiagnostics() {
     ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
     ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
     ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v6' : 'Indisponível'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v7' : 'Indisponível'],
     ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`],
     ['BLE MIDI (Web Bluetooth)', navigator.bluetooth ? 'Disponível' : 'Indisponível']
@@ -668,12 +673,17 @@ btnDiagMidi?.addEventListener('click', async () => {
   }
 });
 
-if (syncChannel && elDiagSyncLog) {
+if (syncChannel) {
   syncChannel.addEventListener('message', (ev) => {
     const m = ev.data;
     if (!m) return;
-    const stamp = new Date().toLocaleTimeString();
-    elDiagSyncLog.textContent = `[${stamp}] ${m.source || '?'} → ${m.type}`;
+    if (m.type === 'open-palette') {
+      cmdPalette?.open();
+    }
+    if (elDiagSyncLog) {
+      const stamp = new Date().toLocaleTimeString();
+      elDiagSyncLog.textContent = `[${stamp}] ${m.source || '?'} → ${m.type}`;
+    }
   });
 }
 
@@ -862,6 +872,20 @@ btnSessionExport?.addEventListener('click', () => {
   setStatus('.sayrsession.json exportado');
 });
 
+const inpSessionImport = document.getElementById('inp-session-import');
+inpSessionImport?.addEventListener('change', async () => {
+  const file = inpSessionImport.files?.[0];
+  if (!file) return;
+  try {
+    const count = sessionRecorder.importSession(await file.text());
+    setStatus(`Timeline importada (${count} eventos) — clique em ▶ Reproduzir`);
+  } catch (err) {
+    setStatus(`Erro .sayrsession: ${err.message}`);
+  } finally {
+    inpSessionImport.value = '';
+  }
+});
+
 // ── Fase 5 (v2.6.0): Paleta de Comandos (⌘K / Ctrl+K), Perfis de Onboarding e Ponte WASM ──
 function applyOnboardingProfile(profile) {
   const cfg = profile.config;
@@ -937,4 +961,4 @@ btnCmdPalette?.addEventListener('click', () => cmdPalette.open());
 
 wasmBridge.init().then(() => renderDiagnostics());
 
-console.info(`[${SUITE_SLUG}] v2.6.0 pronta (Paleta ⌘K, 3 Perfis Onboarding, Ponte Híbrida C++20 WASM + AudioWorklet, SSOT SHA-256).`);
+console.info(`[${SUITE_SLUG}] v2.6.1 pronta (16 Temas Canônicos, ⌘K via Iframe, Import .sayrsession, Ponte WASM Zero-404, Tauri Loopback OSC).`);

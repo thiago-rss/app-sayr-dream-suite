@@ -1,0 +1,6 @@
+{
+  "abi": "sayr-dream-dsp/v1",
+  "wasmBuilt": false,
+  "binary": "./assets/wasm/sayr-dream-dsp.wasm",
+  "fallback": "AudioWorklet JS (Zero-Build)"
+}

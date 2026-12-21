@@ -24,7 +24,8 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.wav': 'audio/wav'
+  '.wav': 'audio/wav',
+  '.wasm': 'application/wasm'
 };
 
 let playwright;
@@ -71,6 +72,9 @@ try {
   const page = await context.newPage();
 
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('response', (res) => {
+    if (res.status() >= 400) errors.push(`http.${res.status()}: ${res.url()}`);
+  });
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
   });

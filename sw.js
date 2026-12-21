@@ -1,10 +1,11 @@
 const CACHE_PREFIX = 'sayr-dream-suite-';
-const CACHE_NAME = 'sayr-dream-suite-v6';
+const CACHE_NAME = 'sayr-dream-suite-v7';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/wasm/manifest.json',
   './src/suite-styles.css',
   './src/suite-main.js',
   './src/core/suite-engine.js',

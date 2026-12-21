@@ -29,6 +29,7 @@ jobs:
             -sEXPORTED_FUNCTIONS='["_sayr_dream_init","_sayr_dream_set_macros","_sayr_dream_load_tuning_128","_sayr_dream_note_freq","_sayr_dream_process"]' \
             -sSTANDALONE_WASM=1 \
             -o assets/wasm/sayr-dream-dsp.wasm
+          printf '{"abi":"sayr-dream-dsp/v1","wasmBuilt":true,"binary":"./assets/wasm/sayr-dream-dsp.wasm","fallback":"AudioWorklet JS (Zero-Build)"}\n' > assets/wasm/manifest.json
           ls -lh assets/wasm/sayr-dream-dsp.wasm
       - name: Upload WASM artifact
         uses: actions/upload-artifact@v4
