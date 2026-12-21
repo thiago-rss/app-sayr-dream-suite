@@ -52,7 +52,15 @@ if ('serviceWorker' in navigator) {
 }
 
 const elStatus = document.getElementById('suite-status');
+const elActiveTitle = document.getElementById('suite-active-title');
 const elStage = document.getElementById('suite-stage');
+const btnRailToggle = document.getElementById('btn-rail-toggle');
+const elChamberBackdrop = document.getElementById('suite-chamber-backdrop');
+const btnChamberToggle = document.getElementById('btn-chamber-toggle');
+const btnTopbarChamber = document.getElementById('btn-topbar-chamber');
+const btnChamberClose = document.getElementById('btn-chamber-close');
+const elChamberThemeGrid = document.getElementById('chamber-theme-grid');
+const elChamberProfiles = document.getElementById('chamber-profiles');
 const tabButtons = Array.from(document.querySelectorAll('.suite-tab'));
 const layoutButtons = Array.from(document.querySelectorAll('.suite-layout-group .suite-pill'));
 const panes = Array.from(document.querySelectorAll('.suite-pane'));
@@ -185,6 +193,31 @@ const orbitalAzimuthDial = mountOrbitalDial(elOrbitalAzHost, {
   }
 });
 
+// ── Rail Lateral Colapsável & Câmara do Observatório ──
+function setRailExpanded(expanded) {
+  const mode = expanded ? 'expanded' : 'compact';
+  document.body.dataset.rail = mode;
+  if (btnRailToggle) btnRailToggle.setAttribute('aria-expanded', String(Boolean(expanded)));
+  try { localStorage.setItem('sayr-dream-suite:rail', mode); } catch { /* ignore */ }
+}
+
+function setChamberOpen(open) {
+  const flag = Boolean(open);
+  if (elChamberBackdrop) elChamberBackdrop.hidden = !flag;
+  btnChamberToggle?.classList.toggle('is-active', flag);
+  btnTopbarChamber?.classList.toggle('is-active', flag);
+}
+
+try {
+  if (localStorage.getItem('sayr-dream-suite:rail') === 'expanded') setRailExpanded(true);
+} catch { /* ignore */ }
+
+btnRailToggle?.addEventListener('click', () => setRailExpanded(document.body.dataset.rail !== 'expanded'));
+btnChamberToggle?.addEventListener('click', () => setChamberOpen(elChamberBackdrop?.hidden));
+btnTopbarChamber?.addEventListener('click', () => setChamberOpen(elChamberBackdrop?.hidden));
+btnChamberClose?.addEventListener('click', () => setChamberOpen(false));
+elChamberBackdrop?.addEventListener('click', (ev) => { if (ev.target === elChamberBackdrop) setChamberOpen(false); });
+
 // ── Cockpit Rack Inferior Retrátil ──
 function setRackOpen(open, tabName = null) {
   state.rackOpen = Boolean(open);
@@ -192,7 +225,8 @@ function setRackOpen(open, tabName = null) {
   if (elRack) elRack.hidden = !state.rackOpen;
   if (btnRackToggle) {
     btnRackToggle.classList.toggle('is-active', state.rackOpen);
-    btnRackToggle.textContent = state.rackOpen ? '⌄ Rack' : '⌃ Rack';
+    const glyph = btnRackToggle.querySelector('.rail-util-glyph');
+    if (glyph) glyph.textContent = state.rackOpen ? '⌄' : '⌃';
   }
   for (const t of rackTabs) t.classList.toggle('is-active', t.dataset.rackTab === state.rackTab);
   for (const p of rackPanels) p.hidden = p.dataset.rackPanel !== state.rackTab;
@@ -205,7 +239,65 @@ for (const tab of rackTabs) {
   tab.addEventListener('click', () => setRackOpen(true, tab.dataset.rackTab));
 }
 
-// ── Temas (4 Assinatura Dream + 16 Canônicos Labs) & 6 Idiomas ──
+const THEME_SWATCHES = {
+  abyssal_dichroic: ['#05060c', '#101426', '#36f5e1', '#b47cff'],
+  obsidian_mercury: ['#06070a', '#14171f', '#d4e4f7', '#48f0e0'],
+  astral_velvet: ['#090514', '#180f2b', '#d978ff', '#ff5ea8'],
+  volcanic_prism: ['#0b0709', '#1d1115', '#ff9248', '#2be4c8'],
+  solar_caustic: ['#edf2f7', '#dce4f0', '#464ec8', '#d6336c'],
+  opal_mist: ['#f1f5f4', '#dde8e6', '#0b7a78', '#7c4dff']
+};
+
+function renderChamberThemes() {
+  if (!elChamberThemeGrid) return;
+  elChamberThemeGrid.replaceChildren();
+  for (const t of DREAM_THEMES) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'chamber-theme-card' + (t.id === state.theme ? ' is-active' : '');
+    card.dataset.themeId = t.id;
+    const swRow = document.createElement('div');
+    swRow.className = 'chamber-swatches';
+    for (const hex of (THEME_SWATCHES[t.id] || [])) {
+      const dot = document.createElement('span');
+      dot.className = 'chamber-sw';
+      dot.style.background = hex;
+      swRow.appendChild(dot);
+    }
+    const title = document.createElement('strong');
+    title.textContent = t.label.replace(/^[^ ]+ /, '');
+    const modeTag = document.createElement('span');
+    modeTag.textContent = t.mode === 'light' ? 'Diurno' : 'Noturno';
+    card.append(swRow, title, modeTag);
+    card.addEventListener('click', () => {
+      if (selTheme) selTheme.value = t.id;
+      applyTheme(t.id, true);
+    });
+    elChamberThemeGrid.appendChild(card);
+  }
+}
+
+function renderChamberProfiles() {
+  if (!elChamberProfiles) return;
+  elChamberProfiles.replaceChildren();
+  for (const p of ONBOARDING_PROFILES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chamber-profile-btn';
+    const strong = document.createElement('strong');
+    strong.textContent = p.title;
+    const sub = document.createElement('span');
+    sub.textContent = p.subtitle;
+    btn.append(strong, sub);
+    btn.addEventListener('click', () => {
+      applyOnboardingProfile(p);
+      setChamberOpen(false);
+    });
+    elChamberProfiles.appendChild(btn);
+  }
+}
+
+// ── 6 Temas Exclusivos do Observatório & 6 Idiomas ──
 function initThemeAndLang() {
   if (selTheme) {
     selTheme.replaceChildren();
@@ -223,6 +315,8 @@ function initThemeAndLang() {
     applyTheme(state.theme, false);
     selTheme.addEventListener('change', () => applyTheme(selTheme.value, true));
   }
+  renderChamberThemes();
+  renderChamberProfiles();
 
   if (selLang) {
     try {
@@ -250,6 +344,11 @@ function applyTheme(themeId, broadcast = true) {
   state.theme = themeMeta.id;
   document.documentElement.dataset.theme = themeMeta.id;
   document.documentElement.dataset.mode = themeMeta.mode || 'dark';
+  if (elChamberThemeGrid) {
+    for (const card of elChamberThemeGrid.querySelectorAll('.chamber-theme-card')) {
+      card.classList.toggle('is-active', card.dataset.themeId === themeMeta.id);
+    }
+  }
   try {
     localStorage.setItem('sayr-dream-suite:theme', themeMeta.id);
     localStorage.setItem('sayr_theme_palette_v2', themeMeta.id);
@@ -295,10 +394,18 @@ function applyLang(langCode) {
 }
 
 // ── Layout & App Tabs (com assinatura espectral por instrumento) ──
+const APP_TITLES = {
+  tape: 'Sayr Tape · Órbitas Magnéticas',
+  kinetix: 'Sayr Kinetix · Planetário 24-TET',
+  body: 'Sayr Body · Relicário Modal 3D',
+  optic: 'Sayr Optic · Prancheta Prismática'
+};
+
 function applyLayout() {
   elStage.classList.remove('layout-single', 'layout-split', 'layout-quad');
   elStage.classList.add(`layout-${state.layout}`);
   document.body.dataset.activeApp = state.primaryApp;
+  if (elActiveTitle) elActiveTitle.textContent = APP_TITLES[state.primaryApp] || 'Sayr Dream Suite';
   const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
   spectrumRenderer.setAccent(pal.rgb, pal.hex);
   for (const b of layoutButtons) b.classList.toggle('is-active', b.dataset.layout === state.layout);
@@ -702,8 +809,8 @@ function renderDiagnostics() {
   const caps = [
     ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
     ['Plano Gráfico', spectrumRenderer.backend === 'webgl2' ? 'WebGL2 Shader 60fps' : 'Canvas 2D Fallback'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v10' : 'Indisponível'],
-    ['Identidade UI', 'Observatório Cinético v3.5 (6 temas)'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v11' : 'Indisponível'],
+    ['Identidade UI', 'Observatório Sanitizado v3.6 (Rail 2D + Câmara)'],
     ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`]
   ];
@@ -765,12 +872,22 @@ if (syncChannel) {
 }
 
 window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && elChamberBackdrop && !elChamberBackdrop.hidden) {
+    setChamberOpen(false);
+    return;
+  }
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === '\\') {
+    ev.preventDefault();
+    setRailExpanded(document.body.dataset.rail !== 'expanded');
+    return;
+  }
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   if (ev.key === '1') tabButtons[0]?.click();
   else if (ev.key === '2') tabButtons[1]?.click();
   else if (ev.key === '3') tabButtons[2]?.click();
   else if (ev.key === '4') tabButtons[3]?.click();
   else if (ev.key === '`') setRackOpen(!state.rackOpen);
+  else if (ev.key === 'c' || ev.key === 'C') setChamberOpen(elChamberBackdrop?.hidden);
   else if (ev.key === 'ArrowRight' && ev.shiftKey) fireCue(setlist.step(1));
   else if (ev.key === 'ArrowLeft' && ev.shiftKey) fireCue(setlist.step(-1));
 });
@@ -1102,4 +1219,4 @@ enhanceSigilButtons(document);
 wasmBridge.init().then(() => renderDiagnostics());
 requestAnimationFrame(animLoop);
 
-console.info(`[${SUITE_SLUG}] v3.5.0 pronta (Observatório Óptico-Cinético Puro: 6 Temas Exclusivos sincronizados nos 4 motores, Hierarquia 3 Níveis, 5 Controles SVG Cinéticos e WebGL2 Dicroico).`);
+console.info(`[${SUITE_SLUG}] v3.6.0 pronta (Sanitização & Compartimentação Observatório: Rail 2D Colapsável, Topbar Enxuta, Câmara Slide-Over e Controles Estilizados).`);

@@ -77,7 +77,7 @@ for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 
 
 const sw = fs.readFileSync('sw.js', 'utf8');
 check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
-check(sw.includes(`CACHE_NAME = '${SLUG}-v10'`), `sw.js sem CACHE_NAME '${SLUG}-v10'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v11'`), `sw.js sem CACHE_NAME '${SLUG}-v11'`);
 
 const html = fs.readFileSync('index.html', 'utf8');
 const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
@@ -99,4 +99,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.5.0, PWA v10, Observatório Puro 6 Temas, Hierarquia 3 Níveis, 5 Controles SVG, WebGL2 Dicroico).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.6.0, PWA v11, Rail 2D + Câmara Slide-Over, Barra Estúdio Retrátil, 6 Temas Observatório).`);

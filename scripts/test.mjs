@@ -279,3 +279,25 @@ test('v3.4.0 Observatório Cinético (D1–D4): paletas por instrumento, Kinetic
     assert.ok(!css.includes('damascus_oud'), `${app}/src/styles.css não deve conter temas legados do Labs`);
   }
 });
+
+test('v3.6.0 Sanitização & Compartimentação Observatório: Rail 2D, Câmara Slide-Over, Estúdio Retrátil e Optic Transform Drawer', () => {
+  const suiteHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(suiteHtml.includes('id="suite-rail"'));
+  assert.ok(suiteHtml.includes('id="btn-rail-toggle"'));
+  assert.ok(suiteHtml.includes('id="suite-chamber-drawer"'));
+  assert.ok(suiteHtml.includes('id="chamber-theme-grid"'));
+
+  const opticHtml = fs.readFileSync(new URL('../apps/optic/index.html', import.meta.url), 'utf8');
+  assert.ok(opticHtml.includes('id="drawer-optic-transform"'));
+  assert.ok(opticHtml.includes('data-drawer-toggle="drawer-optic-transform"'));
+
+  const bodyHtml = fs.readFileSync(new URL('../apps/body/index.html', import.meta.url), 'utf8');
+  assert.ok(bodyHtml.includes('data-collapsed="true"'));
+
+  for (const app of ['tape', 'kinetix', 'body', 'optic']) {
+    const css = fs.readFileSync(new URL(`../apps/${app}/src/styles.css`, import.meta.url), 'utf8');
+    const shell = fs.readFileSync(new URL(`../apps/${app}/src/ui/sayr-shell.js`, import.meta.url), 'utf8');
+    assert.ok(css.includes('studio-bar-open'), `${app}/src/styles.css deve compartimentar sayr-studio-bar`);
+    assert.ok(shell.includes('btn-studio-bar-toggle'), `${app}/src/ui/sayr-shell.js deve oferecer toggle ✦ Estúdio`);
+  }
+});

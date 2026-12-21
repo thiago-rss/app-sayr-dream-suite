@@ -10,32 +10,78 @@
   <link rel="stylesheet" href="src/ui/dream-theme-tokens.css" />
   <link rel="stylesheet" href="src/suite-styles.css" />
 </head>
-<body data-app-slug="sayr-dream-suite" data-active-app="tape">
+<body data-app-slug="sayr-dream-suite" data-active-app="tape" data-rail="compact">
   <div class="suite-shell" id="suite-shell">
-    <header class="suite-topbar">
-      <div class="suite-brand">
-        <div class="suite-emblem-wrap">
+    <!-- [L] RAIL LATERAL DO OBSERVATÓRIO (64px compacto / 192px expandido) -->
+    <aside id="suite-rail" class="suite-rail" aria-label="Navegação de Motores e Ferramentas">
+      <div class="rail-head">
+        <div class="suite-emblem-wrap" title="Sayr Dream Suite · Observatório v3.6">
           <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
           <span class="suite-emblem-orbit" aria-hidden="true"></span>
         </div>
-        <div class="suite-titles">
-          <span class="suite-kicker">SAYR OBSERVATORY · v3.5</span>
-          <span class="suite-name">Sayr Dream Suite</span>
+        <div class="rail-brand-text">
+          <span class="suite-kicker">OBSERVATORY · v3.6</span>
+          <span class="suite-name">Dream Suite</span>
         </div>
-        <span id="suite-status" class="suite-status">4 Motores Conectados</span>
+        <button id="btn-rail-toggle" type="button" class="rail-collapse-btn" title="Expandir / Recolher barra lateral (⌘\)" aria-label="Expandir ou recolher barra lateral">⇄</button>
       </div>
 
+      <div class="rail-section-label">MOTORES</div>
       <nav class="suite-tabs" aria-label="Instrumentos da Sayr Dream Suite">
-        <button type="button" class="suite-tab is-active" data-app="tape"><span id="led-tape" class="tab-led"></span>1 · Tape</button>
-        <button type="button" class="suite-tab" data-app="kinetix"><span id="led-kinetix" class="tab-led"></span>2 · Kinetix</button>
-        <button type="button" class="suite-tab" data-app="body"><span id="led-body" class="tab-led"></span>3 · Body</button>
-        <button type="button" class="suite-tab" data-app="optic"><span id="led-optic" class="tab-led"></span>4 · Optic</button>
+        <button type="button" class="suite-tab is-active" data-app="tape" title="1 · Sayr Tape — Órbitas Magnéticas">
+          <span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v2m0 12v2M4 12h2m12 0h2"/></svg></span>
+          <span class="rail-label">1 · Tape</span>
+          <span id="led-tape" class="tab-led"></span>
+        </button>
+        <button type="button" class="suite-tab" data-app="kinetix" title="2 · Sayr Kinetix — Planetário 24-TET">
+          <span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4.5" transform="rotate(-28 12 12)"/><circle cx="18.5" cy="8.5" r="1.4" fill="currentColor"/></svg></span>
+          <span class="rail-label">2 · Kinetix</span>
+          <span id="led-kinetix" class="tab-led"></span>
+        </button>
+        <button type="button" class="suite-tab" data-app="body" title="3 · Sayr Body — Relicário Modal 3D">
+          <span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/><path d="M12 3v18M4 7.5l8 4.5 8-4.5"/></svg></span>
+          <span class="rail-label">3 · Body</span>
+          <span id="led-body" class="tab-led"></span>
+        </button>
+        <button type="button" class="suite-tab" data-app="optic" title="4 · Sayr Optic — Prancheta Prismática">
+          <span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="12,4 21,19 3,19"/><path d="M8.5 14.5l7-3.5"/></svg></span>
+          <span class="rail-label">4 · Optic</span>
+          <span id="led-optic" class="tab-led"></span>
+        </button>
       </nav>
 
+      <div class="rail-sep" aria-hidden="true"></div>
+      <div class="rail-section-label">MODO</div>
       <div class="suite-layout-group" role="group" aria-label="Layout do Estúdio">
         <button type="button" class="suite-pill is-active" data-layout="single" title="Foco 1×1">1×1</button>
         <button type="button" class="suite-pill" data-layout="split" title="Duplo 2×1">2×1</button>
         <button type="button" class="suite-pill" data-layout="quad" title="Matriz Completa 2×2">2×2</button>
+      </div>
+
+      <div class="rail-spacer"></div>
+      <div class="rail-sep" aria-hidden="true"></div>
+
+      <div class="rail-utilities">
+        <button id="btn-rack-toggle" type="button" class="suite-pill rail-util-btn" title="Abrir/Fechar Cockpit Rack Inferior (`)">
+          <span class="rail-util-glyph" aria-hidden="true">⌃</span>
+          <span class="rail-label">Rack</span>
+        </button>
+        <button id="btn-cmd-palette" type="button" class="suite-pill suite-pill-accent rail-util-btn" title="Command Deck Paramétrico (⌘K / Ctrl+K)">
+          <span class="rail-util-glyph" aria-hidden="true">⌘</span>
+          <span class="rail-label">Comandos</span>
+        </button>
+        <button id="btn-chamber-toggle" type="button" class="suite-pill rail-util-btn" title="Câmara do Observatório — Temas e Idioma (C)">
+          <span class="rail-util-glyph" aria-hidden="true">◈</span>
+          <span class="rail-label">Câmara</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- [A] BARRA SUPERIOR DE PULSO ENXUTA (44px — Zero overflow) -->
+    <header class="suite-topbar">
+      <div class="suite-brand">
+        <span id="suite-active-title" class="suite-active-title">Sayr Tape</span>
+        <span id="suite-status" class="suite-status">4 Motores Conectados</span>
       </div>
 
       <div class="suite-clock-bar" aria-label="Clock Mestre">
@@ -49,20 +95,11 @@
       <div class="suite-drawers-bar">
         <span id="val-master-lufs" class="master-meter-pill" title="Momentary LUFS · True Peak">-60.0 LUFS</span>
         <button id="btn-master-limiter" type="button" class="suite-pill is-active" title="Limiter Brickwall Master (-0.3 dBFS)">LIM</button>
-        <button id="btn-cmd-palette" type="button" class="suite-pill suite-pill-accent" title="Command Deck Paramétrico (⌘K / Ctrl+K)">⌘K</button>
-        <button id="btn-rack-toggle" type="button" class="suite-pill" title="Abrir/Fechar Cockpit Rack Inferior">⌃ Rack</button>
-        <select id="sel-suite-theme" class="suite-select" aria-label="Tema do Observatório (6 temas)"></select>
-        <select id="sel-suite-lang" class="suite-select" aria-label="Idioma (6 idiomas)">
-          <option value="pt">PT</option>
-          <option value="en">EN</option>
-          <option value="es">ES</option>
-          <option value="fr">FR</option>
-          <option value="ar">AR</option>
-          <option value="tr">TR</option>
-        </select>
+        <button id="btn-topbar-chamber" type="button" class="suite-pill" title="Câmara do Observatório (Temas &amp; Idioma)">◈ Temas</button>
       </div>
     </header>
 
+    <!-- [M] PALCO CENTRAL (100% Desobstruído) -->
     <main id="suite-stage" class="suite-stage layout-single">
       <section class="suite-pane is-primary" data-pane="tape">
         <div class="pane-head"><span>✦ Sayr Tape · Órbitas Magnéticas</span><button type="button" class="pane-focus-btn" data-focus-pane="tape">Expandir</button></div>
@@ -82,7 +119,7 @@
       </section>
     </main>
 
-    <!-- COCKPIT RACK INFERIOR RETRÁTIL (Substitui gavetas flutuantes que cobriam os apps) -->
+    <!-- [B] COCKPIT RACK INFERIOR RETRÁTIL -->
     <section id="suite-rack" class="suite-rack" aria-label="Cockpit Rack da Sayr Dream Suite" hidden>
       <div class="rack-bar">
         <div class="rack-tabs" role="tablist">
@@ -208,6 +245,50 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <!-- CÂMARA DO OBSERVATÓRIO (Slide-Over Drawer: 6 Temas Visuais · 6 Idiomas · Perfis) -->
+  <div id="suite-chamber-backdrop" class="chamber-backdrop" hidden>
+    <aside id="suite-chamber-drawer" class="chamber-drawer" role="dialog" aria-modal="true" aria-labelledby="chamber-title">
+      <div class="chamber-head">
+        <div>
+          <span class="suite-kicker">CÂMARA DO OBSERVATÓRIO</span>
+          <h2 id="chamber-title" class="chamber-title">Temas, Idioma &amp; Perfis</h2>
+        </div>
+        <button id="btn-chamber-close" type="button" class="suite-pill">Fechar</button>
+      </div>
+
+      <div class="chamber-scroll">
+        <section class="chamber-section">
+          <h3 class="chamber-sec-title">6 Temas Exclusivos do Observatório</h3>
+          <div id="chamber-theme-grid" class="chamber-theme-grid" role="group" aria-label="Temas do Observatório"></div>
+          <label class="chamber-field">
+            <span>Seletor Direto</span>
+            <select id="sel-suite-theme" class="suite-select" aria-label="Tema do Observatório (6 temas)"></select>
+          </label>
+        </section>
+
+        <section class="chamber-section">
+          <h3 class="chamber-sec-title">Idioma da Interface</h3>
+          <label class="chamber-field">
+            <span>Idioma (6 idiomas · suporte RTL)</span>
+            <select id="sel-suite-lang" class="suite-select" aria-label="Idioma (6 idiomas)">
+              <option value="pt">Português (PT)</option>
+              <option value="en">English (EN)</option>
+              <option value="es">Español (ES)</option>
+              <option value="fr">Français (FR)</option>
+              <option value="ar">العربية (AR)</option>
+              <option value="tr">Türkçe (TR)</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="chamber-section">
+          <h3 class="chamber-sec-title">Perfis Rápidos de Sessão</h3>
+          <div id="chamber-profiles" class="chamber-profiles"></div>
+        </section>
+      </div>
+    </aside>
   </div>
 
   <script type="module" src="src/suite-main.js"></script>
