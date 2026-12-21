@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self';" />
+  <title>Sayr Studio Suite — Estação Modular Unificada</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/suite-styles.css" />
+</head>
+<body data-app-slug="sayr-suite">
+  <div class="suite-shell">
+    <header class="suite-topbar">
+      <div class="suite-brand">
+        <img src="assets/icon.svg" alt="Sayr Studio Suite" class="suite-logo" />
+        <div class="suite-titles">
+          <span class="suite-kicker">SAYR AUDIO LABS · v2.1</span>
+          <span class="suite-name">Sayr Studio Suite</span>
+        </div>
+        <span id="suite-status" class="suite-status">4 Motores Conectados</span>
+      </div>
+
+      <nav class="suite-tabs" aria-label="Instrumentos da Suite">
+        <button type="button" class="suite-tab is-active" data-app="tape">1 · Tape</button>
+        <button type="button" class="suite-tab" data-app="kinetix">2 · Kinetix</button>
+        <button type="button" class="suite-tab" data-app="body">3 · Body</button>
+        <button type="button" class="suite-tab" data-app="optic">4 · Optic</button>
+      </nav>
+
+      <div class="suite-layout-group" role="group" aria-label="Layout do Estúdio">
+        <button type="button" class="suite-pill is-active" data-layout="single" title="Foco 1×1">1×1</button>
+        <button type="button" class="suite-pill" data-layout="split" title="Duplo 2×1">2×1</button>
+        <button type="button" class="suite-pill" data-layout="quad" title="Matriz Completa 2×2">2×2</button>
+      </div>
+
+      <div class="suite-clock-bar" aria-label="Clock Mestre">
+        <button id="btn-clock-toggle" type="button" class="suite-pill suite-pill-accent">▶ Clock</button>
+        <span id="clock-led" class="clock-led" aria-hidden="true"></span>
+        <input id="rng-clock-bpm" type="range" min="40" max="220" step="1" value="100" aria-label="BPM do Clock Mestre" />
+        <span id="val-clock-bpm" class="clock-bpm-val">100 BPM</span>
+        <button id="btn-clock-tap" type="button" class="suite-pill">Tap</button>
+      </div>
+
+      <div class="suite-drawers-bar">
+        <button id="btn-drawer-xy" type="button" class="suite-pill" data-drawer="drawer-xy">🎛 XY Macro</button>
+        <button id="btn-drawer-3d" type="button" class="suite-pill" data-drawer="drawer-3d">🎧 3D HRTF</button>
+        <button id="btn-drawer-stage" type="button" class="suite-pill" data-drawer="drawer-stage">🎭 Palco</button>
+        <button id="btn-drawer-patch" type="button" class="suite-pill" data-drawer="drawer-patch">🔗 Patchbay</button>
+      </div>
+    </header>
+
+    <main id="suite-stage" class="suite-stage layout-single">
+      <section class="suite-pane is-primary" data-pane="tape">
+        <div class="pane-head"><span>✦ Sayr Tape · Órbitas Magnéticas</span><button type="button" class="pane-focus-btn" data-focus-pane="tape">Expandir</button></div>
+        <iframe id="frame-tape" src="./apps/tape/index.html" title="Sayr Tape" allow="microphone; midi"></iframe>
+      </section>
+      <section class="suite-pane is-secondary" data-pane="kinetix">
+        <div class="pane-head"><span>✦ Sayr Kinetix · Física Sonora 24-TET</span><button type="button" class="pane-focus-btn" data-focus-pane="kinetix">Expandir</button></div>
+        <iframe id="frame-kinetix" src="./apps/kinetix/index.html" title="Sayr Kinetix" allow="microphone; midi"></iframe>
+      </section>
+      <section class="suite-pane" data-pane="body">
+        <div class="pane-head"><span>✦ Sayr Body · Relicário Modal 3D</span><button type="button" class="pane-focus-btn" data-focus-pane="body">Expandir</button></div>
+        <iframe id="frame-body" src="./apps/body/index.html" title="Sayr Body" allow="microphone; midi"></iframe>
+      </section>
+      <section class="suite-pane" data-pane="optic">
+        <div class="pane-head"><span>✦ Sayr Optic · Prancheta Prismática</span><button type="button" class="pane-focus-btn" data-focus-pane="optic">Expandir</button></div>
+        <iframe id="frame-optic" src="./apps/optic/index.html" title="Sayr Optic" allow="microphone; midi"></iframe>
+      </section>
+    </main>
+  </div>
+
+  <!-- DRAWER 1: XY MACRO-GRID + GESTURE LOOP RECORDER -->
+  <aside id="drawer-xy" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>🎛 XY Macro-Grid &amp; Gestos</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <p class="drawer-hint">Arraste no pad para modular os 4 apps simultaneamente (X: Crosstalk/Gravidade/Quimera/Vida · Y: Cânone/Força/Arco/Velocidade).</p>
+    <canvas id="xy-pad-canvas" width="260" height="220" aria-label="XY Macro Pad"></canvas>
+    <div class="drawer-readout">
+      <span id="val-macro-x">X: 50%</span>
+      <span id="val-macro-y">Y: 50%</span>
+    </div>
+    <div class="drawer-actions">
+      <button id="btn-xy-rec" type="button" class="suite-pill">● Gravar Gesto</button>
+      <button id="btn-xy-clear" type="button" class="suite-pill">Limpar Loop</button>
+    </div>
+  </aside>
+
+  <!-- DRAWER 2: BINAURAL 3D HRTF RADAR -->
+  <aside id="drawer-3d" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>🎧 Radar Espacial Binaural 3D</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <p class="drawer-hint">Posicione a fonte no campo 360° (fones de ouvido recomendados) ou ative a órbita automática.</p>
+    <canvas id="radar-3d-canvas" width="240" height="240" aria-label="Radar 3D HRTF"></canvas>
+    <div class="drawer-controls">
+      <label class="drawer-slider">
+        <span>Elevação <strong id="val-3d-elev">12°</strong></span>
+        <input id="rng-3d-elev" type="range" min="-60" max="60" step="1" value="12" />
+      </label>
+      <label class="drawer-slider">
+        <span>Auto-Órbita <strong id="val-3d-orbit">0.14 Hz</strong></span>
+        <input id="rng-3d-orbit" type="range" min="0" max="0.8" step="0.02" value="0.14" />
+      </label>
+    </div>
+    <div class="drawer-actions">
+      <button id="btn-3d-global" type="button" class="suite-pill suite-pill-accent">🎧 Ativar 3D Global</button>
+    </div>
+  </aside>
+
+  <!-- DRAWER 3: MODO PALCO (SETLIST MANAGER) -->
+  <aside id="drawer-stage" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>🎭 Modo Palco · Setlist</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <p class="drawer-hint">Dispare cenas multi-app em 1 clique ou navegue com as setas ← / → no palco.</p>
+    <div id="setlist-list" class="setlist-list"></div>
+    <div class="drawer-actions">
+      <button id="btn-stage-prev" type="button" class="suite-pill">← Anterior</button>
+      <button id="btn-stage-next" type="button" class="suite-pill suite-pill-accent">Próxima →</button>
+      <button id="btn-stage-save" type="button" class="suite-pill">+ Salvar Cena Atual</button>
+    </div>
+  </aside>
+
+  <!-- DRAWER 4: PATCHBAY & ROTEAMENTO -->
+  <aside id="drawer-patch" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>🔗 Patchbay &amp; Roteamento Vivo</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <div class="patch-cards">
+      <div class="patch-card">
+        <strong>Cadeia Espectral → Fita → Relíquia</strong>
+        <p>No <em>Optic</em> clique em <code>↗ Enviar → Tape</code> para carregar a partitura nos anéis; no <em>Tape</em> clique em <code>↗ Enviar → Body</code> para esculpir o rolo no relicário modal.</p>
+      </div>
+      <div class="patch-card">
+        <strong>Entrada ao Vivo (Oud / Mic / Interface)</strong>
+        <p>Ative <code>🎙 Live In</code> em qualquer módulo: grave direto no rolo (<em>Tape</em>), excite a física (<em>Kinetix</em>), toque através da relíquia (<em>Body</em>) ou congele o espectro em traços (<em>Optic</em>).</p>
+      </div>
+      <div class="patch-card">
+        <strong>Exportação DAW (WAV 24-bit + SFZ + .sayrinst)</strong>
+        <p>Use <code>📦 SFZ/Stems</code> na barra de qualquer módulo para baixar WAV 24-bit, definição <code>.sfz</code> e metadados <code>.sayrinst.json</code> (com stems separados por camada no <em>Optic</em>).</p>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="src/suite-main.js"></script>
+</body>
+</html>

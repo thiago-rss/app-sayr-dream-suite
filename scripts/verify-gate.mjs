@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const SLUG = 'sayr-suite';
+const failures = [];
+const check = (cond, msg) => { if (!cond) failures.push(msg); };
+
+const requiredFiles = [
+  'index.html',
+  'sw.js',
+  'manifest.webmanifest',
+  'assets/icon.svg',
+  '.nojekyll',
+  'src/suite-styles.css',
+  'src/suite-main.js',
+  'src/core/suite-engine.js',
+  'apps/tape/index.html',
+  'apps/kinetix/index.html',
+  'apps/body/index.html',
+  'apps/optic/index.html'
+];
+
+for (const req of requiredFiles) {
+  check(fs.existsSync(req), `Arquivo obrigatório ausente: ${req}`);
+}
+
+for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs']) {
+  try {
+    execFileSync(process.execPath, ['--check', jsFile], { stdio: 'pipe' });
+  } catch (err) {
+    failures.push(`Erro de sintaxe em ${jsFile}: ${err.stderr?.toString()}`);
+  }
+  const src = fs.readFileSync(jsFile, 'utf8');
+  check(!/\.innerHTML\s*=/.test(src), `Uso proibido de innerHTML em ${jsFile}`);
+}
+
+const sw = fs.readFileSync('sw.js', 'utf8');
+check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v1'`), `sw.js sem CACHE_NAME '${SLUG}-v1'`);
+
+const html = fs.readFileSync('index.html', 'utf8');
+const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
+check(Boolean(csp), 'index.html sem Content-Security-Policy');
+if (csp) {
+  check(!csp[1].includes('unsafe-inline') && !csp[1].includes('unsafe-eval'), 'CSP insegura');
+  check(csp[1].includes("object-src 'none'"), 'CSP sem object-src none');
+  check(csp[1].includes("frame-src 'self'"), 'CSP sem frame-src self');
+}
+
+const css = fs.readFileSync('src/suite-styles.css', 'utf8');
+const openB = (css.match(/\{/g) || []).length;
+const closeB = (css.match(/\}/g) || []).length;
+check(openB === closeB, `CSS desbalanceado: ${openB}/${closeB}`);
+
+if (failures.length > 0) {
+  console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
+  process.exit(1);
+}
+console.log(`✅ GATE [${SLUG}] APROVADO (suite unificada v2.1.0, PWA v1, 4 apps integrados, Onda 4, CSP estrita, zero innerHTML).`);

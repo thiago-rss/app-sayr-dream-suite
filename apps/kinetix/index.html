@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';" />
+  <title>Sayr Kinetix — Planetário Gravitacional</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body data-app-slug="sayr-kinetix">
+  <div class="app-shell">
+    <header class="atelier-topbar" data-sayr-header>
+      <div class="brand-cluster">
+        <span id="brand-rosette" class="brand-rosette"></span>
+        <div class="brand-titles">
+          <span class="brand-kicker">SAYR STUDIO · DREAM MATTER</span>
+          <span class="brand-name">Sayr Kinetix</span>
+        </div>
+        <span id="status-pill" class="status-pill">Planetário Pronto</span>
+      </div>
+      <div class="transport-cluster">
+        <button id="btn-audio-toggle" type="button" class="btn-primary">▶ Iniciar Órbita</button>
+        <button id="btn-panic" type="button" class="btn-danger">Panic</button>
+        <button id="btn-export" type="button" class="btn-sigil">Salvar Patch</button>
+      </div>
+      
+      <div class="utility-cluster">
+        <button id="btn-stage-focus" type="button" class="icon-btn" title="Modo Foco (F)" aria-label="Modo Foco"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+        <button id="btn-help-modal" type="button" class="icon-btn" title="Guia Rápido (?)" aria-label="Guia Rápido"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg></button>
+        <button id="btn-appearance" type="button" class="icon-btn" title="Galeria Visual · 16 Temas (T)" aria-label="Galeria Visual"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
+        <button id="btn-more-menu" type="button" class="icon-btn" title="Menu Unificado" aria-label="Menu Unificado"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg></button>
+      </div>
+    </header>
+
+    <main id="controls-panel" class="dream-workspace spatial-kinetix">
+      <!-- FULL-VIEWPORT GRAVITATIONAL CANVAS -->
+      <div class="stage-core kinetix-canvas-layer">
+        <canvas id="primary-canvas" aria-label="Câmara gravitacional do Sayr Kinetix"></canvas>
+      </div>
+
+      <!-- TOP-CENTER CELESTIAL HARMONY BAR -->
+      <section class="kinetix-top-bar" aria-label="Camadas físicas e harmonia">
+        <div id="scene-pills" class="chip-group" role="group" aria-label="Camadas físicas combináveis">
+          <button type="button" data-scene="pendulum" class="is-active" aria-pressed="true">Pêndulo</button>
+          <button type="button" data-scene="orbit" aria-pressed="false">Órbita</button>
+          <button type="button" data-scene="particles" aria-pressed="false">Partículas</button>
+          <button id="btn-layer-all" type="button" title="Mesclar todos os objetos simultaneamente">✦ Todos</button>
+        </div>
+        <div id="engine-pills" class="chip-group" role="group" aria-label="Motor de síntese interno">
+          <button type="button" data-engine="karplus" class="is-active">Corda</button>
+          <button type="button" data-engine="fm">FM</button>
+          <button type="button" data-engine="pad">Pad</button>
+        </div>
+        <select id="sel-scale" aria-label="Quantização de escala">
+          <option value="pentatonic">Pentatônica</option>
+          <option value="chromatic">Cromática</option>
+          <option value="dorian">Dórica</option>
+          <option value="neutral24">24-TET (3ª/7ª neutras)</option>
+          <option value="modal24">24-TET (2ª neutra)</option>
+          <option value="aug2_24">24-TET (2ª aum.)</option>
+          <option value="dim4_24">24-TET (4ª dim.)</option>
+        </select>
+        <select id="sel-root" aria-label="Nota fundamental">
+          <option value="36">C2</option>
+          <option value="45">A2</option>
+          <option value="48" selected>C3</option>
+          <option value="50">D3</option>
+          <option value="52">E3</option>
+        </select>
+        <div class="chip-group" role="group" aria-label="Número de zonas tonais">
+          <button id="btn-zone-dec" type="button" title="Diminuir zonas tonais">−</button>
+          <button id="btn-edit-zones" type="button">Zonas: <span id="val-zone-count">2</span></button>
+          <button id="btn-zone-inc" type="button" title="Aumentar zonas tonais">+</button>
+        </div>
+        <button id="btn-clear-zones" type="button">Limpar</button>
+      </section>
+
+      <!-- CORNER 1 (TOP-LEFT): GRAVIDADE, CORPOS & DESDOBRAMENTOS -->
+      <aside class="dream-pod corner-pod corner-tl">
+        <div class="pod-title"><span>✦ Gravidade &amp; Corpos</span></div>
+        <div class="orbital-pair">
+          <label class="dream-knob is-hero" data-label="Gravidade"><strong id="val-grav">1.00G</strong><input id="rng-grav" type="range" min="0.2" max="2.5" step="0.05" value="1.0" /><span class="knob-label">Gravidade</span></label>
+          <div class="row-wrap">
+            <button id="btn-excite-all" type="button" class="btn-sigil" title="Excitar todos os objetos exibidos simultaneamente">✦ Excitar Todos</button>
+            <button id="btn-impulse" type="button">⚡ Impulso</button>
+            <button id="btn-auto-impulse" type="button">∞ Auto</button>
+            <button id="btn-reset-scene" type="button">↺ Reset</button>
+          </div>
+        </div>
+        <div class="row-wrap" aria-label="Campos de força gravitacionais">
+          <button id="btn-ff-attractor" type="button" title="Adicionar campo Atrator">◉ Atrator</button>
+          <button id="btn-ff-repulsor" type="button" title="Adicionar campo Repulsor">✺ Repulsor</button>
+          <button id="btn-ff-vortex" type="button" title="Adicionar campo Vórtice">◎ Vórtice</button>
+          <button id="btn-ff-clear" type="button" title="Limpar campos de força">×</button>
+        </div>
+        <div class="knob-grid-2">
+          <label class="dream-knob is-micro" data-label="Pêndulos"><strong id="val-pend-count">1</strong><input id="rng-pend-count" type="range" min="1" max="4" step="1" value="1" /><span class="knob-label">Pêndulos</span></label>
+          <label class="dream-knob is-micro" data-label="Elos"><strong id="val-pend-links">2</strong><input id="rng-pend-links" type="range" min="2" max="5" step="1" value="2" /><span class="knob-label">Elos</span></label>
+          <label class="dream-knob is-micro" data-label="Órbitas"><strong id="val-orbit-count">3</strong><input id="rng-orbit-count" type="range" min="1" max="8" step="1" value="3" /><span class="knob-label">Órbitas</span></label>
+          <label class="dream-knob is-micro" data-label="Partículas"><strong id="val-part-count">6</strong><input id="rng-part-count" type="range" min="2" max="24" step="1" value="6" /><span class="knob-label">Partíc.</span></label>
+        </div>
+      </aside>
+
+      <!-- CORNER 2 (TOP-RIGHT): INÉRCIA & RECEITAS -->
+      <aside class="dream-pod corner-pod corner-tr">
+        <div class="pod-title"><span>✦ Inércia &amp; Receitas</span></div>
+        <div class="knob-grid-2">
+          <label class="dream-knob is-mini" data-label="Amortecimento"><strong id="val-damp">8%</strong><input id="rng-damp" type="range" min="0" max="100" step="2" value="8" /><span class="knob-label">Damp</span></label>
+          <label class="dream-knob is-mini" data-label="Slew"><strong id="val-slew">0.25</strong><input id="rng-slew" type="range" min="0.05" max="0.95" step="0.05" value="0.25" /><span class="knob-label">Slew</span></label>
+        </div>
+        <div class="row-wrap">
+          <button type="button" class="recipe-chip" data-quick-demo="pendulum-microtonal">24-TET</button>
+          <button type="button" class="recipe-chip" data-quick-demo="orbit-drone">Drone</button>
+          <button type="button" class="recipe-chip" data-quick-demo="particles-percussive">Colisões</button>
+        </div>
+        <select id="sel-demo-preset" aria-label="Presets de demonstração">
+          <option value="">12 Artefatos Físicos…</option>
+          <option value="pendulum-microtonal">1. Pêndulo Microtonal 24-TET</option>
+          <option value="orbit-drone">2. Órbita Gravitacional (Drone)</option>
+          <option value="particles-percussive">3. Câmara Percussiva (Colisões)</option>
+          <option value="vortex-hijaz">4. Vórtice Hijaz (Campo Rotacional)</option>
+          <option value="hybrid-collider">5. Colisor Híbrido (3 Camadas)</option>
+          <option value="zero-g-crystal">6. Cristal em Gravidade Zero</option>
+          <option value="double-whip">7. Chicote Caótico (5 Elos FM)</option>
+          <option value="nebula-pad">8. Nebulosa Lenta (Pad Subtrativo)</option>
+          <option value="saba-attractor">9. Atrator Saba (4ª Diminuta)</option>
+          <option value="binary-storm">10. Tempestade Binária</option>
+          <option value="bayati-pendula">11. Pêndulos Bayati (Corda)</option>
+          <option value="cosmic-clockwork">12. Relojoaria Cósmica (Vórtices)</option>
+        </select>
+        <select id="sel-kinetix-sample" aria-label="Amostra WAV para disparo de colisões">
+          <option value="">Sampler .WAV: Desligado</option>
+          <option value="kinetix-pluck-c3.wav:48">WAV: Corda (C3)</option>
+          <option value="kinetix-bell-c4.wav:60">WAV: Sino Modal (C4)</option>
+        </select>
+      </aside>
+
+      <!-- CORNER 3 (BOTTOM-LEFT): PULSO & TELEMETRIA MIDI -->
+      <aside class="dream-pod corner-pod corner-bl">
+        <div class="pod-title"><span>✦ Pulso &amp; Relógio</span><span id="midi-badge" class="status-pill">Synth Interno</span></div>
+        <div class="knob-grid-2">
+          <label class="dream-knob is-mini" data-label="Pulso BPM"><strong id="val-pulse-bpm">25</strong><input id="rng-pulse-bpm" type="range" min="15" max="140" step="5" value="25" /><span class="knob-label">BPM</span></label>
+          <label class="dream-knob is-mini" data-label="Taxa MIDI"><strong id="val-rate">60Hz</strong><input id="rng-rate" type="range" min="30" max="100" step="5" value="60" /><span class="knob-label">Taxa Hz</span></label>
+        </div>
+        <button id="btn-monitor-toggle" type="button">Monitor MIDI/MPE</button>
+        <div id="midi-monitor" class="midi-monitor" hidden>
+          <span id="mon-rate">0 msg/s</span>
+          <span id="mon-last">Aguardando eventos MIDI/MPE...</span>
+        </div>
+      </aside>
+
+      <!-- CORNER 4 (BOTTOM-RIGHT): SÍNTESE ETÉREA -->
+      <aside class="dream-pod corner-pod corner-br">
+        <div class="pod-title"><span>✦ Síntese Etérea</span></div>
+        <div class="knob-grid-3">
+          <label class="dream-knob is-micro" data-label="Cutoff"><strong id="val-cutoff">3.6k</strong><input id="rng-cutoff" type="range" min="200" max="12000" step="50" value="3600" /><span class="knob-label">Cutoff</span></label>
+          <label class="dream-knob is-micro" data-label="Reso"><strong id="val-reso">28%</strong><input id="rng-reso" type="range" min="5" max="85" step="2" value="28" /><span class="knob-label">Reso</span></label>
+          <label class="dream-knob is-micro" data-label="Delay"><strong id="val-delay">28%</strong><input id="rng-delay" type="range" min="0" max="75" step="2" value="28" /><span class="knob-label">Delay</span></label>
+          <label class="dream-knob is-micro" data-label="Attack"><strong id="val-attack">25ms</strong><input id="rng-attack" type="range" min="5" max="800" step="5" value="25" /><span class="knob-label">Attack</span></label>
+          <label class="dream-knob is-micro" data-label="Release"><strong id="val-release">0.45s</strong><input id="rng-release" type="range" min="0.08" max="3.0" step="0.04" value="0.45" /><span class="knob-label">Release</span></label>
+        </div>
+      </aside>
+
+      <!-- SLIDE-OUT EDGE TAB FOR MIDI/MPE MATRIX -->
+      <button type="button" class="edge-drawer-tab" data-drawer-toggle="drawer-kinetix-matrix">✦ Matriz MPE</button>
+    </main>
+  </div>
+
+  <aside id="drawer-kinetix-matrix" class="dream-drawer is-side-panel" hidden>
+    <div class="pop-head">
+      <span class="pop-title">✦ Matriz de Modulação MIDI / MPE</span>
+      <button type="button" class="icon-btn-sm" data-drawer-close aria-label="Fechar">×</button>
+    </div>
+    <div class="row-wrap">
+      <select id="sel-midi-out" aria-label="Porta MIDI de saída">
+        <option value="">Synth Interno (Fallback)</option>
+      </select>
+      <button id="btn-rand-matrix" type="button">✦ Randomizar</button>
+      <label class="file-btn">Abrir Patch<input id="inp-patch-file" type="file" accept=".json,.sayrpack" hidden /></label>
+    </div>
+    <div id="matrix-rows" class="matrix-rows" aria-label="Matriz de modulação"></div>
+  </aside>
+
+  <button id="btn-zen-exit" type="button" class="zen-exit-btn" hidden>Sair do Modo Foco (Esc)</button>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

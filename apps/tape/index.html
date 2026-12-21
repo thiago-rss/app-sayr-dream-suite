@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';" />
+  <title>Sayr Tape — Astrolábio Onírico de Fita</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body data-app-slug="sayr-tape">
+  <div class="app-shell">
+    <header class="atelier-topbar" data-sayr-header>
+      <div class="brand-cluster">
+        <span id="brand-rosette" class="brand-rosette"></span>
+        <div class="brand-titles">
+          <span class="brand-kicker">SAYR STUDIO · DREAM MATTER</span>
+          <span class="brand-name">Sayr Tape</span>
+        </div>
+        <span id="status-pill" class="status-pill">Astrolábio Pronto</span>
+      </div>
+      <div class="transport-cluster">
+        <div class="vu-meter" aria-label="Nível de saída"><div id="vu-fill" class="vu-fill"></div></div>
+        <button id="btn-audio-toggle" type="button" class="btn-primary">▶ Reproduzir</button>
+        <button id="btn-tape-stop" type="button" class="btn-sigil">■ Parar Fita</button>
+        <button id="btn-export" type="button" class="btn-sigil">Bounce WAV</button>
+      </div>
+      
+      <div class="utility-cluster">
+        <button id="btn-stage-focus" type="button" class="icon-btn" title="Modo Foco (F)" aria-label="Modo Foco"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+        <button id="btn-help-modal" type="button" class="icon-btn" title="Guia Rápido (?)" aria-label="Guia Rápido"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg></button>
+        <button id="btn-appearance" type="button" class="icon-btn" title="Galeria Visual · 16 Temas (T)" aria-label="Galeria Visual"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
+        <button id="btn-more-menu" type="button" class="icon-btn" title="Menu Unificado" aria-label="Menu Unificado"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg></button>
+      </div>
+    </header>
+
+    <main id="controls-panel" class="dream-workspace spatial-tape">
+      <!-- LEFT ORBITAL WING -->
+      <aside class="tape-wing">
+        <section class="dream-pod">
+          <div class="pod-title"><span>Órbitas (<strong id="val-orbit-count">4</strong>)</span><span class="row-wrap"><button id="btn-orbit-dec" type="button" title="Remover órbita">−</button><button id="btn-orbit-inc" type="button" title="Adicionar órbita">+</button></span></div>
+          <div id="reel-tabs" class="chip-group" role="tablist" aria-label="Selecionar rolo"></div>
+          <div class="row-wrap">
+            <select id="sel-demo-preset" aria-label="Presets de demonstração">
+              <option value="">12 Artefatos Oníricos…</option>
+              <option value="polyrhythm-primes">1. Polirritmia Prima (Fitas Sintéticas)</option>
+              <option value="harmonic-varispeed">2. Oitavas &amp; Reverso (Varispeed)</option>
+              <option value="lofi-drift">3. Fita Desgastada (Histerese &amp; Drift)</option>
+              <option value="hijaz-canon">4. Cânone Hijaz (Cabeçote Duplo)</option>
+              <option value="obsidian-drone">5. Drone Obsidiana (Sub-Oitavas)</option>
+              <option value="magnetic-storm">6. Tempestade Magnética (Crosstalk)</option>
+              <option value="alchemical-decay">7. Decaimento Alquímico (Oxidação)</option>
+              <option value="glass-bells">8. Sinos de Vidro (Agudos Cristalinos)</option>
+              <option value="micro-glitch">9. Micro-Cortes Relógio (Loops Curtos)</option>
+              <option value="bayati-amber">10. Âmbar Bayati (3/4 de Tom)</option>
+              <option value="velvet-reverse">11. Veludo Reverso (Espelho Total)</option>
+              <option value="astral-cathedral">12. Catedral Astral (Deriva Longa)</option>
+            </select>
+            <select id="sel-sample-wav" aria-label="Amostras WAV de teste">
+              <option value="">Amostras .WAV…</option>
+              <option value="all">Carregar 3 Amostras (R1–R3)</option>
+              <option value="oud-phrase-d.wav">WAV: Frase de Corda (Ré)</option>
+              <option value="harmonic-chime.wav">WAV: Sinos Harmônicos</option>
+              <option value="perc-pulse-78.wav">WAV: Pulso Percussivo 7/8</option>
+            </select>
+          </div>
+          <div class="row-wrap">
+            <button id="btn-mic" type="button">● Mic</button>
+            <button id="btn-overdub" type="button">◎ Overdub</button>
+          </div>
+        </section>
+
+        <section class="orbital-arc orbital-arc-left" aria-label="Dials orbitais da fita ativa">
+          <div class="orbital-pair arc-slot-1">
+            <label class="dream-knob" data-label="Velocidade"><strong id="val-speed">1.00×</strong><input id="rng-speed" type="range" min="-2" max="2" step="0.01" value="1" /><span class="knob-label">Velocidade</span></label>
+            <label class="dream-knob is-mini" data-label="Loop In"><strong id="val-loop-in">0%</strong><input id="rng-loop-in" type="range" min="0" max="0.9" step="0.01" value="0" /><span class="knob-label">Início</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-2">
+            <label class="dream-knob" data-label="Comprimento"><strong id="val-len">3.1s</strong><input id="rng-len" type="range" min="0.5" max="30" step="0.1" value="3.1" /><span class="knob-label">Órbita (s)</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-3">
+            <label class="dream-knob" data-label="Ganho"><strong id="val-gain">78%</strong><input id="rng-gain" type="range" min="0" max="1.2" step="0.01" value="0.78" /><span class="knob-label">Ganho</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-4">
+            <label class="dream-knob" data-label="Pan"><strong id="val-pan">-65%</strong><input id="rng-pan" type="range" min="-1" max="1" step="0.05" value="-0.65" /><span class="knob-label">Espaço Pan</span></label>
+            <label class="dream-knob is-mini" data-label="Loop Out"><strong id="val-loop-out">100%</strong><input id="rng-loop-out" type="range" min="0.1" max="1" step="0.01" value="1" /><span class="knob-label">Fim</span></label>
+          </div>
+        </section>
+
+        <section class="dream-pod">
+          <div class="pod-title"><span>Razões Primas</span></div>
+          <select id="sel-prime-preset" aria-label="Razões primas">
+            <option value="3.1,5.3,7.1,11.3">Primos Clássicos (3.1 · 5.3 · 7.1 · 11.3s)</option>
+            <option value="2.3,3.7,5.9,8.3">Micro-Loops (2.3 · 3.7 · 5.9 · 8.3s)</option>
+            <option value="4.1,6.7,10.1,13.7">Deriva Longa (4.1 · 6.7 · 10.1 · 13.7s)</option>
+          </select>
+          <div class="row-wrap">
+            <label class="chk-pill"><input id="chk-ratio-lock" type="checkbox" /> Ratio Lock</label>
+            <button id="btn-seed" type="button">✦ Semente</button>
+            <button id="btn-clear-reel" type="button">Limpar</button>
+            <button id="btn-reset-mix" type="button">Reset</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER ASTROLABE STAGE -->
+      <section class="tape-center-stage">
+        <div class="recipe-hud" aria-label="Receitas em 1 clique">
+          <span class="recipe-hud-tag">✦ Receitas</span>
+          <button type="button" class="recipe-chip" data-quick-demo="polyrhythm-primes">Polirritmia Prima</button>
+          <button type="button" class="recipe-chip" data-quick-demo="harmonic-varispeed">Oitavas &amp; Reverso</button>
+          <button type="button" class="recipe-chip" data-quick-demo="lofi-drift">Deriva &amp; Desgaste</button>
+        </div>
+
+        <div id="canvas-dropzone" class="tape-stage-wrap">
+          <div class="arcane-reticle" aria-hidden="true"></div>
+          <canvas id="primary-canvas" aria-label="Astrolábio circular de 4 fitas"></canvas>
+        </div>
+
+        <div class="tape-bottom-dock">
+          <div id="reel-mixer-grid" class="reel-mixer-grid" aria-label="Mixer simultâneo dos 4 rolos"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT ORBITAL WING -->
+      <aside class="tape-wing">
+        <section class="dream-pod">
+          <div class="pod-title"><span>Rituais da Fita</span></div>
+          <div class="chip-group">
+            <button id="btn-mute" type="button">Mute</button>
+            <button id="btn-solo" type="button">Solo</button>
+            <button id="btn-reverse" type="button">⇄ Reverso</button>
+            <button id="btn-freeze" type="button">❄ Freeze</button>
+            <button id="btn-sync-heads" type="button">◎ Sync</button>
+            <button id="btn-splice" type="button" title="Cortar e permutar segmentos da fita ativa">✂ Splice</button>
+          </div>
+        </section>
+
+        <section class="orbital-arc orbital-arc-right" aria-label="Dials orbitais de matéria analógica">
+          <div class="orbital-pair arc-slot-1">
+            <label class="dream-knob" data-label="Feedback"><strong id="val-fb">88%</strong><input id="rng-fb" type="range" min="0" max="0.98" step="0.01" value="0.88" /><span class="knob-label">Feedback</span></label>
+            <label class="dream-knob is-mini" data-label="Cascata"><strong id="val-cascade">0%</strong><input id="rng-cascade" type="range" min="0" max="0.65" step="0.01" value="0" /><span class="knob-label">Cascata</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-2">
+            <label class="dream-knob" data-label="Saturação"><strong id="val-sat">1.35×</strong><input id="rng-sat" type="range" min="0.5" max="3.5" step="0.05" value="1.35" /><span class="knob-label">Saturação</span></label>
+            <label class="dream-knob is-mini" data-label="Crosstalk"><strong id="val-crosstalk">0%</strong><input id="rng-crosstalk" type="range" min="0" max="1" step="0.01" value="0" /><span class="knob-label">Crosstalk</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-3">
+            <label class="dream-knob" data-label="Desgaste"><strong id="val-wear">28%</strong><input id="rng-wear" type="range" min="0" max="0.9" step="0.01" value="0.28" /><span class="knob-label">Desgaste</span></label>
+            <label class="dream-knob is-mini" data-label="Cânone"><strong id="val-canon">0%</strong><input id="rng-canon" type="range" min="0" max="0.5" step="0.01" value="0" /><span class="knob-label">Cânone</span></label>
+          </div>
+          <div class="orbital-pair arc-slot-4">
+            <label class="dream-knob" data-label="Drift"><strong id="val-drift">1.00×</strong><input id="rng-drift" type="range" min="0" max="2" step="0.05" value="1" /><span class="knob-label">Drift / Wow</span></label>
+            <label class="dream-knob is-mini" data-label="Oxidação"><strong id="val-oxidize">0%</strong><input id="rng-oxidize" type="range" min="0" max="1" step="0.01" value="0" /><span class="knob-label">Oxidação</span></label>
+          </div>
+        </section>
+
+        <section class="dream-pod">
+          <div class="pod-title"><span>Tom &amp; Arquivo</span><strong id="val-tone">14kHz</strong></div>
+          <input id="rng-tone" type="range" min="800" max="16000" step="100" value="14000" aria-label="Filtro de Tom" />
+          <button type="button" class="btn-sigil" data-drawer-toggle="drawer-tape-io">✦ Exportar, Stems &amp; Pack</button>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <aside id="drawer-tape-io" class="dream-drawer" hidden>
+    <div class="pop-head">
+      <span class="pop-title">✦ Bounce, Stems &amp; .sayrpack</span>
+      <button type="button" class="icon-btn-sm" data-drawer-close aria-label="Fechar">×</button>
+    </div>
+    <select id="sel-bounce-mode" aria-label="Modo de bounce">
+      <option value="manual">Bounce: Manual</option>
+      <option value="cycle">Bounce: 1 Ciclo</option>
+      <option value="10">Bounce: 10s</option>
+      <option value="20">Bounce: 20s</option>
+    </select>
+    <div class="row-wrap">
+      <label class="file-btn">Importar Áudio…<input id="inp-audio-file" type="file" accept="audio/*,.wav,.mp3" hidden /></label>
+      <button id="btn-export-stems" type="button">Exportar 4 Stems</button>
+      <button id="btn-export-pack" type="button">Salvar .sayrpack</button>
+      <label class="file-btn">Abrir .sayrpack<input id="inp-sayrpack" type="file" accept=".sayrpack,.json" hidden /></label>
+      <button id="btn-share-preset" type="button">Copiar Link Preset</button>
+    </div>
+  </aside>
+
+  <button id="btn-zen-exit" type="button" class="zen-exit-btn" hidden>Sair do Modo Foco (Esc)</button>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
