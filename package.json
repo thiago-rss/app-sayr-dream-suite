@@ -1,13 +1,15 @@
 {
   "name": "app-sayr-dream-suite",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
-  "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com Live In, Binaural 3D HRTF, SFZ/Stems, Clock Mestre, XY Macro-Grid e Modo Palco.",
+  "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com paridade Sayr Audio Labs (16 temas, 6 idiomas, Cofre .sayrpack/v3, Live In, 3D HRTF, SFZ/Stems, Clock Mestre, XY Macro-Grid, Modo Palco e Security Audit 5/5).",
   "scripts": {
     "test": "node --test scripts/test.mjs",
     "gate": "node scripts/verify-gate.mjs",
     "verify": "npm test && npm run gate",
+    "security:audit": "node scripts/security-audit.mjs",
+    "qa:suite": "node scripts/qa-suite.mjs",
     "sync-apps": "node scripts/sync-apps.mjs",
     "serve": "npx --yes serve -l 4170 ."
   }

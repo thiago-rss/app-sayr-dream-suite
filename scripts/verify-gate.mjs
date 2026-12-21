@@ -17,6 +17,10 @@ const requiredFiles = [
   'src/suite-styles.css',
   'src/suite-main.js',
   'src/core/suite-engine.js',
+  'src/core/dream-i18n.js',
+  'src/core/dream-pack-vault.js',
+  'scripts/security-audit.mjs',
+  'scripts/qa-suite.mjs',
   'scripts/sync-apps.mjs',
   '.github/workflows/ci.yml',
   '.github/workflows/pages.yml',
@@ -30,7 +34,7 @@ for (const req of requiredFiles) {
   check(fs.existsSync(req), `Arquivo obrigatório ausente: ${req}`);
 }
 
-for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs']) {
+for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs', 'src/core/dream-i18n.js', 'src/core/dream-pack-vault.js', 'scripts/security-audit.mjs', 'scripts/qa-suite.mjs']) {
   try {
     execFileSync(process.execPath, ['--check', jsFile], { stdio: 'pipe' });
   } catch (err) {
@@ -42,7 +46,7 @@ for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 
 
 const sw = fs.readFileSync('sw.js', 'utf8');
 check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
-check(sw.includes(`CACHE_NAME = '${SLUG}-v1'`), `sw.js sem CACHE_NAME '${SLUG}-v1'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v2'`), `sw.js sem CACHE_NAME '${SLUG}-v2'`);
 
 const html = fs.readFileSync('index.html', 'utf8');
 const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
@@ -62,4 +66,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.1.0, PWA v1, 4 apps integrados, Onda 4, CI/Pages, CSP estrita, zero innerHTML).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.2.0, PWA v2, 4 apps integrados, Onda 4, CI/Pages, CSP estrita, zero innerHTML).`);

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'sayr-dream-suite-';
-const CACHE_NAME = 'sayr-dream-suite-v1';
+const CACHE_NAME = 'sayr-dream-suite-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -7,7 +7,9 @@ const PRECACHE_URLS = [
   './assets/icon.svg',
   './src/suite-styles.css',
   './src/suite-main.js',
-  './src/core/suite-engine.js'
+  './src/core/suite-engine.js',
+  './src/core/dream-i18n.js',
+  './src/core/dream-pack-vault.js'
 ];
 
 self.addEventListener('install', (event) => {

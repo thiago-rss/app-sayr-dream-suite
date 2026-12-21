@@ -15,7 +15,7 @@
       <div class="suite-brand">
         <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
         <div class="suite-titles">
-          <span class="suite-kicker">SAYR AUDIO LABS · DREAM MATTER</span>
+          <span class="suite-kicker">SAYR AUDIO LABS · v2.2</span>
           <span class="suite-name">Sayr Dream Suite</span>
         </div>
         <span id="suite-status" class="suite-status">4 Motores Conectados</span>
@@ -46,7 +46,18 @@
         <button id="btn-drawer-xy" type="button" class="suite-pill" data-drawer="drawer-xy">🎛 XY Macro</button>
         <button id="btn-drawer-3d" type="button" class="suite-pill" data-drawer="drawer-3d">🎧 3D HRTF</button>
         <button id="btn-drawer-stage" type="button" class="suite-pill" data-drawer="drawer-stage">🎭 Palco</button>
+        <button id="btn-drawer-vault" type="button" class="suite-pill" data-drawer="drawer-vault">💼 Cofre</button>
+        <button id="btn-drawer-diag" type="button" class="suite-pill" data-drawer="drawer-diag">📊 Hub</button>
         <button id="btn-drawer-patch" type="button" class="suite-pill" data-drawer="drawer-patch">🔗 Patchbay</button>
+        <select id="sel-suite-theme" class="suite-select" aria-label="Tema Atelier (16 temas)"></select>
+        <select id="sel-suite-lang" class="suite-select" aria-label="Idioma (6 idiomas)">
+          <option value="pt">PT</option>
+          <option value="en">EN</option>
+          <option value="es">ES</option>
+          <option value="fr">FR</option>
+          <option value="ar">AR</option>
+          <option value="tr">TR</option>
+        </select>
       </div>
     </header>
 
@@ -76,7 +87,7 @@
       <span>🎛 XY Macro-Grid &amp; Gestos</span>
       <button type="button" class="drawer-close" data-close-drawer>×</button>
     </div>
-    <p class="drawer-hint">Arraste no pad para modular os 4 apps simultaneamente (X: Crosstalk/Gravidade/Quimera/Vida · Y: Cânone/Força/Arco/Velocidade).</p>
+    <p id="hint-xy" class="drawer-hint">Arraste no pad para modular os 4 apps simultaneamente (X: Crosstalk/Gravidade/Quimera/Vida · Y: Cânone/Força/Arco/Velocidade).</p>
     <canvas id="xy-pad-canvas" width="260" height="220" aria-label="XY Macro Pad"></canvas>
     <div class="drawer-readout">
       <span id="val-macro-x">X: 50%</span>
@@ -94,7 +105,7 @@
       <span>🎧 Radar Espacial Binaural 3D</span>
       <button type="button" class="drawer-close" data-close-drawer>×</button>
     </div>
-    <p class="drawer-hint">Posicione a fonte no campo 360° (fones de ouvido recomendados) ou ative a órbita automática.</p>
+    <p id="hint-3d" class="drawer-hint">Posicione a fonte no campo 360° (fones de ouvido recomendados) ou ative a órbita automática.</p>
     <canvas id="radar-3d-canvas" width="240" height="240" aria-label="Radar 3D HRTF"></canvas>
     <div class="drawer-controls">
       <label class="drawer-slider">
@@ -117,7 +128,7 @@
       <span>🎭 Modo Palco · Setlist</span>
       <button type="button" class="drawer-close" data-close-drawer>×</button>
     </div>
-    <p class="drawer-hint">Dispare cenas multi-app em 1 clique ou navegue com Shift + ← / → no palco.</p>
+    <p id="hint-stage" class="drawer-hint">Dispare cenas multi-app em 1 clique ou navegue com Shift + ← / → no palco.</p>
     <div id="setlist-list" class="setlist-list"></div>
     <div class="drawer-actions">
       <button id="btn-stage-prev" type="button" class="suite-pill">← Anterior</button>
@@ -126,7 +137,36 @@
     </div>
   </aside>
 
-  <!-- DRAWER 4: PATCHBAY & ROTEAMENTO -->
+  <!-- DRAWER 4: COFRE .SAYRPACK/V3 -->
+  <aside id="drawer-vault" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>💼 Cofre .sayrpack/v3</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <p id="hint-vault" class="drawer-hint">Salve, importe e exporte pacotes .sayrpack/v3 da Suite (validação anti-prototype-pollution).</p>
+    <div class="drawer-actions">
+      <button id="btn-vault-save" type="button" class="suite-pill suite-pill-accent">+ Salvar Sessão</button>
+      <button id="btn-vault-export" type="button" class="suite-pill">Exportar .sayrpack</button>
+      <label class="suite-pill">Importar<input id="inp-vault-import" type="file" accept=".sayrpack,.json" hidden /></label>
+    </div>
+    <div id="vault-list" class="setlist-list"></div>
+  </aside>
+
+  <!-- DRAWER 5: HUB ÁUDIO / MIDI / SYNC TELEMETRIA -->
+  <aside id="drawer-diag" class="suite-drawer" hidden>
+    <div class="drawer-head">
+      <span>📊 Hub Áudio, MIDI &amp; Sync</span>
+      <button type="button" class="drawer-close" data-close-drawer>×</button>
+    </div>
+    <div id="diag-capabilities" class="patch-cards"></div>
+    <div class="drawer-actions">
+      <button id="btn-diag-midi" type="button" class="suite-pill">🎹 Escanear Web MIDI</button>
+    </div>
+    <div id="diag-midi-list" class="patch-cards"></div>
+    <div id="diag-sync-log" class="patch-card">Aguardando eventos em sayr-sync-v1…</div>
+  </aside>
+
+  <!-- DRAWER 6: PATCHBAY & ROTEAMENTO -->
   <aside id="drawer-patch" class="suite-drawer" hidden>
     <div class="drawer-head">
       <span>🔗 Patchbay &amp; Roteamento Vivo</span>

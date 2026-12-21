@@ -432,3 +432,39 @@ html, body {
   color: var(--cyan);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+.suite-select {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+:root[data-theme="parchment"],
+:root[data-theme="ivory"],
+:root[data-theme="sandstone"] {
+  --bg: #f3ede2;
+  --surface: #e8dfd0;
+  --surface-2: rgba(246, 241, 231, 0.96);
+  --border: rgba(128, 92, 40, 0.28);
+  --text: #1c1814;
+  --muted: #5a4e40;
+  --accent: #9c6216;
+  --cyan: #0b7a75;
+}
+
+:root[data-theme="high-contrast"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: rgba(0, 0, 0, 0.98);
+  --border: #ffd60a;
+  --text: #ffffff;
+  --muted: #e5e5e5;
+  --accent: #ffd60a;
+  --cyan: #00f5d4;
+}

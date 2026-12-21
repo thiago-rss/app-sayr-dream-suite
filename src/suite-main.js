@@ -5,6 +5,12 @@ import {
   SetlistManager,
   radarPointToSpatial
 } from './core/suite-engine.js';
+import { DREAM_THEMES, getLangPack } from './core/dream-i18n.js';
+import {
+  DreamPackVault,
+  buildSuiteSayrPack,
+  parseSuiteSayrPack
+} from './core/dream-pack-vault.js';
 
 const SUITE_SLUG = 'sayr-dream-suite';
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sayr-sync-v1') : null;
@@ -12,7 +18,7 @@ const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChann
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('[SW] Registro da Suite falhou:', err);
+      console.warn('[SW] Registro da Sayr Dream Suite falhou:', err);
     });
   });
 }
@@ -33,6 +39,19 @@ const rngClockBpm = document.getElementById('rng-clock-bpm');
 const valClockBpm = document.getElementById('val-clock-bpm');
 const btnClockTap = document.getElementById('btn-clock-tap');
 
+const selTheme = document.getElementById('sel-suite-theme');
+const selLang = document.getElementById('sel-suite-lang');
+const btnDrawerXy = document.getElementById('btn-drawer-xy');
+const btnDrawer3d = document.getElementById('btn-drawer-3d');
+const btnDrawerStage = document.getElementById('btn-drawer-stage');
+const btnDrawerVault = document.getElementById('btn-drawer-vault');
+const btnDrawerDiag = document.getElementById('btn-drawer-diag');
+const btnDrawerPatch = document.getElementById('btn-drawer-patch');
+const hintXy = document.getElementById('hint-xy');
+const hint3d = document.getElementById('hint-3d');
+const hintStage = document.getElementById('hint-stage');
+const hintVault = document.getElementById('hint-vault');
+
 const xyCanvas = document.getElementById('xy-pad-canvas');
 const valMacroX = document.getElementById('val-macro-x');
 const valMacroY = document.getElementById('val-macro-y');
@@ -51,10 +70,22 @@ const btnStagePrev = document.getElementById('btn-stage-prev');
 const btnStageNext = document.getElementById('btn-stage-next');
 const btnStageSave = document.getElementById('btn-stage-save');
 
+const elVaultList = document.getElementById('vault-list');
+const btnVaultSave = document.getElementById('btn-vault-save');
+const btnVaultExport = document.getElementById('btn-vault-export');
+const inpVaultImport = document.getElementById('inp-vault-import');
+
+const elDiagCaps = document.getElementById('diag-capabilities');
+const btnDiagMidi = document.getElementById('btn-diag-midi');
+const elDiagMidiList = document.getElementById('diag-midi-list');
+const elDiagSyncLog = document.getElementById('diag-sync-log');
+
 const state = {
   primaryApp: 'tape',
   secondaryApp: 'kinetix',
   layout: 'single',
+  theme: 'obsidian',
+  lang: 'pt',
   macroX: 0.5,
   macroY: 0.5,
   binaural: {
@@ -70,28 +101,83 @@ function setStatus(text) {
   if (elStatus) elStatus.textContent = text;
 }
 
-// ── Layout & App Tabs (persistent iframes: audio never stops!) ──
+// ── 16 Temas Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR) ──
+function initThemeAndLang() {
+  if (selTheme) {
+    selTheme.replaceChildren();
+    for (const t of DREAM_THEMES) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.label;
+      selTheme.appendChild(opt);
+    }
+    try {
+      const savedTheme = localStorage.getItem('sayr-dream-suite:theme');
+      if (savedTheme) state.theme = savedTheme;
+    } catch { /* ignore */ }
+    selTheme.value = state.theme;
+    applyTheme(state.theme, false);
+    selTheme.addEventListener('change', () => applyTheme(selTheme.value, true));
+  }
+
+  if (selLang) {
+    try {
+      const savedLang = localStorage.getItem('sayr-dream-suite:lang');
+      if (savedLang) state.lang = savedLang;
+    } catch { /* ignore */ }
+    selLang.value = state.lang;
+    applyLang(state.lang);
+    selLang.addEventListener('change', () => applyLang(selLang.value));
+  }
+}
+
+function applyTheme(themeId, broadcast = true) {
+  state.theme = themeId;
+  document.documentElement.dataset.theme = themeId;
+  try { localStorage.setItem('sayr-dream-suite:theme', themeId); } catch { /* ignore */ }
+  if (broadcast) {
+    syncChannel?.postMessage({ source: SUITE_SLUG, type: 'theme-sync', theme: themeId });
+    setStatus(`Tema: ${themeId}`);
+  }
+}
+
+function applyLang(langCode) {
+  state.lang = langCode;
+  const pack = getLangPack(langCode);
+  document.documentElement.lang = langCode === 'pt' ? 'pt-BR' : langCode;
+  document.documentElement.dir = pack.dir;
+  try { localStorage.setItem('sayr-dream-suite:lang', langCode); } catch { /* ignore */ }
+  if (elStatus) elStatus.textContent = pack.statusReady;
+  if (btnClockToggle) btnClockToggle.textContent = clock.playing ? pack.clockStop : pack.clockPlay;
+  if (btnClockTap) btnClockTap.textContent = pack.tap;
+  if (btnDrawerXy) btnDrawerXy.textContent = pack.xyMacro;
+  if (btnDrawer3d) btnDrawer3d.textContent = pack.radar3d;
+  if (btnDrawerStage) btnDrawerStage.textContent = pack.stage;
+  if (btnDrawerVault) btnDrawerVault.textContent = pack.vault;
+  if (btnDrawerDiag) btnDrawerDiag.textContent = pack.diag;
+  if (btnDrawerPatch) btnDrawerPatch.textContent = pack.patchbay;
+  if (hintXy) hintXy.textContent = pack.xyHint;
+  if (hint3d) hint3d.textContent = pack.radarHint;
+  if (hintStage) hintStage.textContent = pack.stageHint;
+  if (hintVault) hintVault.textContent = pack.vaultHint;
+}
+
+// ── Layout & App Tabs ──
 function applyLayout() {
   elStage.classList.remove('layout-single', 'layout-split', 'layout-quad');
   elStage.classList.add(`layout-${state.layout}`);
-  for (const b of layoutButtons) {
-    b.classList.toggle('is-active', b.dataset.layout === state.layout);
-  }
+  for (const b of layoutButtons) b.classList.toggle('is-active', b.dataset.layout === state.layout);
   for (const p of panes) {
     p.classList.toggle('is-primary', p.dataset.pane === state.primaryApp);
     p.classList.toggle('is-secondary', p.dataset.pane === state.secondaryApp);
   }
-  for (const t of tabButtons) {
-    t.classList.toggle('is-active', t.dataset.app === state.primaryApp);
-  }
+  for (const t of tabButtons) t.classList.toggle('is-active', t.dataset.app === state.primaryApp);
 }
 
 for (const btn of tabButtons) {
   btn.addEventListener('click', () => {
     const app = btn.dataset.app;
-    if (state.layout === 'split' && app !== state.primaryApp) {
-      state.secondaryApp = state.primaryApp;
-    }
+    if (state.layout === 'split' && app !== state.primaryApp) state.secondaryApp = state.primaryApp;
     state.primaryApp = app;
     applyLayout();
     setStatus(`Foco: Sayr ${app.charAt(0).toUpperCase() + app.slice(1)}`);
@@ -114,7 +200,6 @@ for (const btn of focusBtns) {
   });
 }
 
-// ── Drawers ──
 function toggleDrawer(id) {
   for (const d of drawers) {
     const open = d.id === id && d.hidden;
@@ -126,10 +211,7 @@ function toggleDrawer(id) {
   }
 }
 
-for (const btn of drawerToggles) {
-  btn.addEventListener('click', () => toggleDrawer(btn.dataset.drawer));
-}
-
+for (const btn of drawerToggles) btn.addEventListener('click', () => toggleDrawer(btn.dataset.drawer));
 for (const btn of closeDrawerBtns) {
   btn.addEventListener('click', () => {
     for (const d of drawers) d.hidden = true;
@@ -148,7 +230,8 @@ const clock = new MasterClock(100, (tick) => {
 
 btnClockToggle?.addEventListener('click', () => {
   const playing = clock.toggle();
-  btnClockToggle.textContent = playing ? '■ Parar' : '▶ Clock';
+  const pack = getLangPack(state.lang);
+  btnClockToggle.textContent = playing ? pack.clockStop : pack.clockPlay;
   btnClockToggle.classList.toggle('is-active', playing);
   setStatus(playing ? `Clock Mestre ${clock.bpm} BPM` : 'Clock Mestre pausado');
 });
@@ -175,12 +258,7 @@ function broadcastMacro(x, y) {
   state.macroY = Math.max(0, Math.min(1, y));
   if (valMacroX) valMacroX.textContent = `X: ${Math.round(state.macroX * 100)}%`;
   if (valMacroY) valMacroY.textContent = `Y: ${Math.round(state.macroY * 100)}%`;
-  syncChannel?.postMessage({
-    source: SUITE_SLUG,
-    type: 'macro',
-    x: state.macroX,
-    y: state.macroY
-  });
+  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'macro', x: state.macroX, y: state.macroY });
 }
 
 function drawXyPad() {
@@ -244,9 +322,7 @@ xyCanvas?.addEventListener('pointerdown', (ev) => {
   xyCanvas.setPointerCapture(ev.pointerId);
   handleXyPointer(ev);
 });
-xyCanvas?.addEventListener('pointermove', (ev) => {
-  if (xyDragging) handleXyPointer(ev);
-});
+xyCanvas?.addEventListener('pointermove', (ev) => { if (xyDragging) handleXyPointer(ev); });
 xyCanvas?.addEventListener('pointerup', () => { xyDragging = false; });
 
 btnXyRec?.addEventListener('click', () => {
@@ -275,11 +351,7 @@ const radarCtx = radarCanvas?.getContext('2d');
 let radarDragging = false;
 
 function broadcastBinaural() {
-  syncChannel?.postMessage({
-    source: SUITE_SLUG,
-    type: 'binaural',
-    ...state.binaural
-  });
+  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'binaural', ...state.binaural });
 }
 
 function drawRadar() {
@@ -299,7 +371,6 @@ function drawRadar() {
     radarCtx.stroke();
   }
 
-  // Listener head icon at center
   radarCtx.fillStyle = 'rgba(245, 194, 107, 0.35)';
   radarCtx.beginPath();
   radarCtx.arc(cx, cy, 9, 0, Math.PI * 2);
@@ -337,9 +408,7 @@ radarCanvas?.addEventListener('pointerdown', (ev) => {
   radarCanvas.setPointerCapture(ev.pointerId);
   handleRadarPointer(ev);
 });
-radarCanvas?.addEventListener('pointermove', (ev) => {
-  if (radarDragging) handleRadarPointer(ev);
-});
+radarCanvas?.addEventListener('pointermove', (ev) => { if (radarDragging) handleRadarPointer(ev); });
 radarCanvas?.addEventListener('pointerup', () => { radarDragging = false; });
 
 rng3dElev?.addEventListener('input', () => {
@@ -362,7 +431,7 @@ btn3dGlobal?.addEventListener('click', () => {
   setStatus(state.binaural.enabled ? 'Binaural 3D HRTF global ativo' : 'Binaural 3D global desativado');
 });
 
-// ── Modo Palco (Setlist Manager — zero innerHTML) ──
+// ── Modo Palco (Setlist Manager) ──
 const setlist = new SetlistManager(DEFAULT_SETLIST);
 
 function fireCue(cue) {
@@ -381,12 +450,7 @@ function fireCue(cue) {
     btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
     broadcastBinaural();
   }
-  syncChannel?.postMessage({
-    source: SUITE_SLUG,
-    type: 'setlist-recall',
-    cueId: cue.id,
-    targets: cue.targets
-  });
+  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'setlist-recall', cueId: cue.id, targets: cue.targets });
   renderSetlist();
   setStatus(`Palco: ${cue.name} (${cue.bpm} BPM)`);
 }
@@ -424,6 +488,173 @@ btnStageSave?.addEventListener('click', () => {
   setStatus(`Cena salva: ${cue.name}`);
 });
 
+// ── Cofre .sayrpack/v3 ──
+const vault = new DreamPackVault();
+
+function captureCurrentPack() {
+  return buildSuiteSayrPack({
+    name: `Dream Session (${clock.bpm} BPM)`,
+    bpm: clock.bpm,
+    macroX: state.macroX,
+    macroY: state.macroY,
+    binaural: state.binaural,
+    setlist: setlist.cues,
+    theme: state.theme,
+    lang: state.lang
+  });
+}
+
+function applySuitePack(pack) {
+  if (pack.studio) {
+    if (typeof pack.studio.bpm === 'number') {
+      clock.setBpm(pack.studio.bpm);
+      rngClockBpm.value = String(clock.bpm);
+      valClockBpm.textContent = `${clock.bpm} BPM`;
+    }
+    if (typeof pack.studio.macroX === 'number' && typeof pack.studio.macroY === 'number') {
+      broadcastMacro(pack.studio.macroX, pack.studio.macroY);
+    }
+    if (pack.studio.binaural) {
+      Object.assign(state.binaural, pack.studio.binaural);
+      broadcastBinaural();
+    }
+    if (pack.studio.theme && selTheme) {
+      selTheme.value = pack.studio.theme;
+      applyTheme(pack.studio.theme, true);
+    }
+    if (pack.studio.lang && selLang) {
+      selLang.value = pack.studio.lang;
+      applyLang(pack.studio.lang);
+    }
+  }
+  if (Array.isArray(pack.setlist) && pack.setlist.length > 0) {
+    setlist.cues = pack.setlist;
+    setlist.activeIndex = 0;
+    renderSetlist();
+  }
+  setStatus(`Pack carregado: ${pack.name || 'Dream Pack'}`);
+}
+
+function renderVault() {
+  if (!elVaultList) return;
+  elVaultList.replaceChildren();
+  if (vault.items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'patch-card';
+    empty.textContent = 'Nenhum pack salvo no cofre ainda.';
+    elVaultList.appendChild(empty);
+    return;
+  }
+  for (const item of vault.items) {
+    const row = document.createElement('div');
+    row.className = 'setlist-item';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'pane-focus-btn';
+    loadBtn.textContent = item.name;
+    loadBtn.addEventListener('click', () => applySuitePack(item.pack));
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'pane-focus-btn';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', () => { vault.removePack(item.id); renderVault(); });
+    row.append(loadBtn, delBtn);
+    elVaultList.appendChild(row);
+  }
+}
+
+btnVaultSave?.addEventListener('click', () => {
+  vault.addPack(captureCurrentPack());
+  renderVault();
+  setStatus('Sessão salva no Cofre .sayrpack');
+});
+
+btnVaultExport?.addEventListener('click', () => {
+  const pack = captureCurrentPack();
+  const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = 'sayr-dream-suite.sayrpack';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus('.sayrpack/v3 exportado');
+});
+
+inpVaultImport?.addEventListener('change', async () => {
+  const file = inpVaultImport.files?.[0];
+  if (!file) return;
+  try {
+    const pack = parseSuiteSayrPack(await file.text());
+    vault.addPack(pack);
+    applySuitePack(pack);
+    renderVault();
+  } catch (err) {
+    setStatus(`Erro .sayrpack: ${err.message}`);
+  } finally {
+    inpVaultImport.value = '';
+  }
+});
+
+// ── Hub Áudio / MIDI / Sync Diagnostics ──
+function renderDiagnostics() {
+  if (!elDiagCaps) return;
+  elDiagCaps.replaceChildren();
+  const caps = [
+    ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
+    ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
+    ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
+    ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v2' : 'Indisponível']
+  ];
+  for (const [k, v] of caps) {
+    const card = document.createElement('div');
+    card.className = 'patch-card';
+    const strong = document.createElement('strong');
+    strong.textContent = k;
+    const span = document.createElement('span');
+    span.textContent = v;
+    card.append(strong, span);
+    elDiagCaps.appendChild(card);
+  }
+}
+
+btnDiagMidi?.addEventListener('click', async () => {
+  if (!elDiagMidiList) return;
+  elDiagMidiList.replaceChildren();
+  if (!navigator.requestMIDIAccess) {
+    const c = document.createElement('div');
+    c.className = 'patch-card';
+    c.textContent = 'Web MIDI não suportado neste navegador.';
+    elDiagMidiList.appendChild(c);
+    return;
+  }
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const inputs = Array.from(access.inputs.values());
+    const c = document.createElement('div');
+    c.className = 'patch-card';
+    c.textContent = inputs.length > 0
+      ? `Dispositivos MIDI (${inputs.length}): ${inputs.map((i) => i.name).join(', ')}`
+      : 'Nenhum controlador MIDI conectado no momento.';
+    elDiagMidiList.appendChild(c);
+  } catch {
+    const c = document.createElement('div');
+    c.className = 'patch-card';
+    c.textContent = 'Permissão Web MIDI recusada.';
+    elDiagMidiList.appendChild(c);
+  }
+});
+
+if (syncChannel && elDiagSyncLog) {
+  syncChannel.addEventListener('message', (ev) => {
+    const m = ev.data;
+    if (!m) return;
+    const stamp = new Date().toLocaleTimeString();
+    elDiagSyncLog.textContent = `[${stamp}] ${m.source || '?'} → ${m.type}`;
+  });
+}
+
 window.addEventListener('keydown', (ev) => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   if (ev.key === '1') tabButtons[0]?.click();
@@ -444,7 +675,10 @@ function animLoop(now) {
   requestAnimationFrame(animLoop);
 }
 
+initThemeAndLang();
 applyLayout();
 renderSetlist();
+renderVault();
+renderDiagnostics();
 requestAnimationFrame(animLoop);
-console.info(`[${SUITE_SLUG}] v2.1.0 pronta (4 motores integrados + Onda 4).`);
+console.info(`[${SUITE_SLUG}] v2.2.0 pronta (Paridade Fase 1: 16 temas, 6 idiomas, Cofre .sayrpack, Hub MIDI/Sync).`);
