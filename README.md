@@ -1,13 +1,13 @@
 # Sayr Dream Suite
 
-Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v2.6.1`), integrando em uma única interface PWA offline-first os quatro instrumentos experimentais:
+Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v3.8.0`, Pilar 3 · *Sayr Labs*), integrando em uma única interface PWA offline-first os quatro instrumentos experimentais e compartilhando o núcleo C++20 lock-free com os plugins AUv3 do Pilar 2:
 
 1. **Sayr Tape** — Órbitas magnéticas, crosstalk entre cabeças, cânone de cabeça dupla, oxidação alquímica e *splice* de rolo.
 2. **Sayr Kinetix** — Física sonora microtonal 24-TET com colisões elásticas cruzadas (Pêndulos ↔ Órbitas ↔ Partículas), campos de força (*Atrator*, *Repulsor*, *Vórtice*) e gravação `.MID`.
-3. **Sayr Body** — Relicário modal 3D com Dual-Convolver, excitador contínuo por fricção (*Arco*), *Freeze* espectral e LFO de quimera modal.
+3. **Sayr Body** — Relicário modal 3D com Dual-Convolver, excitador contínuo por fricção (*Arco*), *Freeze* espectral e exportação direta para `SayrSharedVault/shared-irs/`.
 4. **Sayr Optic** — Prancheta prismática de 128 parciais aditivos com *Vida Orgânica*, transformações generativas de traço (*Eco*, *Retrógrado*, *Harm 24*) e extrator **Imagem → Partitura Espectral**.
 
-## Recursos da Suite (v2.6.1)
+## Recursos da Suite (v3.8.0)
 
 - **Paleta de Comandos (`⌘K` / `Ctrl+K`) + 3 Perfis de Onboarding**: acesso instantâneo (inclusive com foco dentro dos iframes) a layouts, escalas Scala, temas Atelier e 3 perfis prontos (*Oudista & Maqam*, *Escultor Espectral*, *Performance ao Vivo*).
 - **16 Temas Canônicos Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR)**: sincronização completa de paleta entre o shell da suíte e os 4 motores embarcados.

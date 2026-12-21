@@ -50,8 +50,11 @@ const requiredFiles = [
   'desktop/src-tauri/src/lib.rs',
   'desktop/src-tauri/src/sayr_dsp_ffi.rs',
   'native/auv3/SayrDreamDSPKernel.hpp',
+  'native/auv3/SayrDreamDSPKernel.h',
+  'native/auv3/SayrDreamDSPKernel.cpp',
   'native/auv3/sayr_dream_wasm.cpp',
   'native/auv3/README.md',
+  'scripts/test-native-dsp.sh',
   'docs/NATIVE-DAW-BRIDGE-SPEC.md',
   'scripts/sync-apps.mjs',
   '.github/workflows/ci.yml',
@@ -102,4 +105,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.7.0, PWA v12, Interop Labs .sayrpack/shared-scala, Áudio Real Same-Origin, WASM DSP Real, ADR-002).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.8.0, PWA v12, Kernel C++20 4 Motores, Shared Vault IR/Scala, Áudio Real Same-Origin, WASM DSP Real, ADR-002).`);

@@ -1,11 +1,12 @@
 {
   "name": "app-sayr-dream-suite",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "private": true,
   "type": "module",
-  "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com paridade Fase 10 Sayr Audio Labs (Command Palette ⌘K + 3 Perfis, SSOT SHA-256, Ponte C++20 WASM + AudioWorklet, FFI Tauri, AUv3 C++20, Scala/BLE-MIDI DSP, Playwright E2E e Security Audit 5/5).",
+  "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com núcleo C++20 unificado (4 motores lock-free), Shared Vault (shared-scala.json + shared-irs/), Tauri v2, AUv3 e QA 5/5.",
   "scripts": {
     "test": "node --test scripts/test.mjs",
+    "test:dsp": "bash scripts/test-native-dsp.sh",
     "gate": "node scripts/verify-gate.mjs",
     "verify": "npm test && npm run gate",
     "check:ssot": "node scripts/check-shared-wave4.mjs",

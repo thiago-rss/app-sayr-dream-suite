@@ -1,6 +1,6 @@
 # Sayr Dream Suite — Especificação Nativa Desktop (Tauri v2) & DAW (AUv3 / MTS-ESP / Ableton Link)
 
-Este documento define o contrato de interoperabilidade nativa da **Sayr Dream Suite (`v2.4.0`)** com o ecossistema **Sayr Audio Labs** (`sayr-desktop-tauri` e `sayr-studio-macos`).
+Este documento define o contrato de interoperabilidade nativa da **Sayr Dream Suite (`v3.8.0`)** com o ecossistema **Sayr Audio Labs** (`sayr-desktop-tauri` e `sayr-studio-macos`).
 
 ## 1. Shell Desktop Multiplataforma (Tauri v2)
 - **Localização:** `desktop/tauri.conf.json` e `desktop/src-tauri/`

@@ -67,4 +67,31 @@ export class NativeDawBridge {
     const count = Array.isArray(tableHz) ? tableHz.length : 0;
     return this.sendOsc('/sayr/mtsesp/table', [String(scaleName || '24-TET'), count]);
   }
+
+  async readSharedVaultScala() {
+    if (this.host.tauri && this.win?.__TAURI_INTERNALS__?.invoke) {
+      try {
+        const raw = await this.win.__TAURI_INTERNALS__.invoke('read_shared_vault_scala');
+        return JSON.parse(raw || '[]');
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
+
+  async exportIrToSharedVault(name, wavBytes) {
+    if (this.host.tauri && this.win?.__TAURI_INTERNALS__?.invoke && wavBytes) {
+      try {
+        const path = await this.win.__TAURI_INTERNALS__.invoke('write_shared_vault_ir', {
+          name: String(name || 'sayr_body_ir'),
+          wavBytes: Array.from(wavBytes)
+        });
+        return { saved: true, path };
+      } catch (err) {
+        return { saved: false, error: String(err) };
+      }
+    }
+    return { saved: false, error: 'tauri-unavailable' };
+  }
 }

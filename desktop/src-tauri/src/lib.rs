@@ -143,6 +143,50 @@ pub fn dream_dsp_status() -> sayr_dsp_ffi::DreamDspStatus {
     sayr_dsp_ffi::dsp_status()
 }
 
+fn shared_vault_root() -> Result<std::path::PathBuf, String> {
+    let home = std::env::var("HOME").map_err(|_| "HOME indisponível".to_string())?;
+    let path = std::path::PathBuf::from(home)
+        .join("Library")
+        .join("Group Containers")
+        .join("group.labs.sayraudio.studio.shared")
+        .join("SayrSharedVault");
+    std::fs::create_dir_all(path.join("shared-irs")).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+#[tauri::command]
+pub fn read_shared_vault_scala() -> Result<String, String> {
+    let file = shared_vault_root()?.join("shared-scala.json");
+    if !file.exists() {
+        return Ok("[]".to_string());
+    }
+    std::fs::read_to_string(file).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn write_shared_vault_ir(name: String, wav_bytes: Vec<u8>) -> Result<String, String> {
+    if wav_bytes.len() < 44 || wav_bytes.len() > 16 * 1024 * 1024 {
+        return Err("IR WAV fora dos limites seguros (44 B a 16 MB)".to_string());
+    }
+    let safe_stem: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
+        .take(64)
+        .collect::<String>()
+        .trim()
+        .replace(' ', "_");
+    let stem = if safe_stem.is_empty() {
+        "sayr_body_ir".to_string()
+    } else {
+        safe_stem
+    };
+    let dest = shared_vault_root()?
+        .join("shared-irs")
+        .join(format!("{}.wav", stem));
+    std::fs::write(&dest, &wav_bytes).map_err(|e| e.to_string())?;
+    Ok(dest.to_string_lossy().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -151,7 +195,9 @@ pub fn run() {
             dream_dsp_status,
             list_audio_midi_devices,
             send_osc_udp,
-            sync_tuning_mts_esp
+            sync_tuning_mts_esp,
+            read_shared_vault_scala,
+            write_shared_vault_ir
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar Sayr Dream Suite Desktop");

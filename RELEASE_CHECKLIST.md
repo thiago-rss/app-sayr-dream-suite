@@ -1,4 +1,4 @@
-# Release Checklist — Sayr Dream Suite (`v2.6.0`)
+# Release Checklist — Sayr Dream Suite (`v3.8.0`)
 
 ## 1. Qualidade, Testes & SSOT
 - [ ] `npm run qa:suite` aprovado (100% dos testes unitários da Suite + 4 apps embarcados + Smoke HTTP + SSOT SHA-256 + Security Audit 5/5).
