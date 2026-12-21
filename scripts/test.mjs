@@ -27,8 +27,11 @@ import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
 import { WorkletClockBridge } from '../src/core/worklet-clock-bridge.js';
 import { buildSfzDocument, quantizeFreqToScalaTable } from '../apps/tape/src/core/sayr-wave4-engine.js';
 import { NativeDawBridge, buildOscMessage, detectNativeHost } from '../src/core/native-daw-bridge.js';
-import { ONBOARDING_PROFILES, filterCommands } from '../src/core/command-palette.js';
+import { ONBOARDING_PROFILES, filterCommands, parseParametricCommand } from '../src/core/command-palette.js';
 import { DreamWasmBridge } from '../src/core/dream-wasm-bridge.js';
+import { SuitePatchbayModel } from '../src/core/visual-patchbay.js';
+import { SuiteAudioMasterBus, shapeMacroCurve } from '../src/core/suite-audio-master.js';
+import { MasterSpectrumRenderer } from '../src/ui/master-spectrum-gl.js';
 
 test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
   const ticks = [];
@@ -214,4 +217,32 @@ test('v2.6.1 Hardening & UX: importSession, 16 temas canônicos, scalaPreset e T
   const rustSrc = fs.readFileSync(new URL('../desktop/src-tauri/src/lib.rs', import.meta.url), 'utf8');
   assert.ok(rustSrc.includes('fn is_loopback_target'));
   assert.ok(fs.existsSync(new URL('../desktop/src-tauri/build.rs', import.meta.url)));
+});
+
+test('v3.0.0 Cockpit: ⌘K v2 Paramétrico, Patchbay Visual SVG, Audio Master Bus e Espectro WebGL2', () => {
+  const pBpm = parseParametricCommand('bpm 112');
+  assert.equal(pBpm.kind, 'bpm');
+  assert.equal(pBpm.value, 112);
+  assert.equal(parseParametricCommand('cue 2').value, 1);
+  assert.equal(parseParametricCommand('3d on').value, true);
+  assert.equal(parseParametricCommand('layout 4').value, 'quad');
+  assert.equal(parseParametricCommand('rack patch').value, 'patch');
+
+  const pb = new SuitePatchbayModel();
+  assert.ok(pb.snapshot().length >= 3);
+  assert.equal(pb.toggleRoute('live-in', 'master-bus', 0.9), true);
+  assert.ok(pb.cycleGain('live-in', 'master-bus') > 0);
+  assert.equal(pb.applyPreset('liveOud'), true);
+
+  assert.equal(shapeMacroCurve(0.5, 'exp'), 0.25);
+  assert.equal(shapeMacroCurve(0.5, 'scurve'), 0.5);
+  const bus = new SuiteAudioMasterBus();
+  bus.pulseActivity(0.8);
+  const bins = bus.sampleSpectrum(1.0);
+  assert.equal(bins.length, 128);
+
+  const gl = new MasterSpectrumRenderer(null);
+  assert.equal(gl.backend, 'none');
+  gl.setScaleDegrees(24);
+  assert.equal(gl.scaleDegrees, 24);
 });

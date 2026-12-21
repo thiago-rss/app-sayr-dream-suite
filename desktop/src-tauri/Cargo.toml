@@ -1,6 +1,6 @@
 [package]
 name = "sayr-dream-suite-desktop"
-version = "2.6.1"
+version = "3.0.0"
 description = "Sayr Dream Suite Desktop Shell (Tauri v2 + OSC UDP + Native Audio/MIDI)"
 authors = ["Sayr Audio Labs"]
 edition = "2021"

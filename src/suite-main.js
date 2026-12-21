@@ -23,6 +23,9 @@ import {
 } from './core/dream-pack-vault.js';
 import { ONBOARDING_PROFILES, mountCommandPalette } from './core/command-palette.js';
 import { DreamWasmBridge } from './core/dream-wasm-bridge.js';
+import { SuitePatchbayModel, mountVisualPatchbay } from './core/visual-patchbay.js';
+import { SuiteAudioMasterBus, shapeMacroCurve } from './core/suite-audio-master.js';
+import { MasterSpectrumRenderer } from './ui/master-spectrum-gl.js';
 
 const SUITE_SLUG = 'sayr-dream-suite';
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sayr-sync-v1') : null;
@@ -41,15 +44,30 @@ const tabButtons = Array.from(document.querySelectorAll('.suite-tab'));
 const layoutButtons = Array.from(document.querySelectorAll('.suite-layout-group .suite-pill'));
 const panes = Array.from(document.querySelectorAll('.suite-pane'));
 const focusBtns = Array.from(document.querySelectorAll('.pane-focus-btn'));
-const drawerToggles = Array.from(document.querySelectorAll('[data-drawer]'));
-const drawers = Array.from(document.querySelectorAll('.suite-drawer'));
-const closeDrawerBtns = Array.from(document.querySelectorAll('[data-close-drawer]'));
+
+const elRack = document.getElementById('suite-rack');
+const btnRackToggle = document.getElementById('btn-rack-toggle');
+const btnRackClose = document.getElementById('btn-rack-close');
+const rackTabs = Array.from(document.querySelectorAll('[data-rack-tab]'));
+const rackPanels = Array.from(document.querySelectorAll('[data-rack-panel]'));
 
 const btnClockToggle = document.getElementById('btn-clock-toggle');
 const elClockLed = document.getElementById('clock-led');
 const rngClockBpm = document.getElementById('rng-clock-bpm');
 const valClockBpm = document.getElementById('val-clock-bpm');
 const btnClockTap = document.getElementById('btn-clock-tap');
+
+const elMasterLufs = document.getElementById('val-master-lufs');
+const btnMasterLimiter = document.getElementById('btn-master-limiter');
+const elMasterSpecCanvas = document.getElementById('master-spectrum-canvas');
+const elGlBackend = document.getElementById('val-gl-backend');
+
+const tabLeds = {
+  'sayr-tape': document.getElementById('led-tape'),
+  'sayr-kinetix': document.getElementById('led-kinetix'),
+  'sayr-body': document.getElementById('led-body'),
+  'sayr-optic': document.getElementById('led-optic')
+};
 
 const selTheme = document.getElementById('sel-suite-theme');
 const selLang = document.getElementById('sel-suite-lang');
@@ -67,6 +85,7 @@ const hintVault = document.getElementById('hint-vault');
 const xyCanvas = document.getElementById('xy-pad-canvas');
 const valMacroX = document.getElementById('val-macro-x');
 const valMacroY = document.getElementById('val-macro-y');
+const selMacroCurve = document.getElementById('sel-macro-curve');
 const btnXyRec = document.getElementById('btn-xy-rec');
 const btnXyClear = document.getElementById('btn-xy-clear');
 
@@ -76,6 +95,8 @@ const val3dElev = document.getElementById('val-3d-elev');
 const rng3dOrbit = document.getElementById('rng-3d-orbit');
 const val3dOrbit = document.getElementById('val-3d-orbit');
 const btn3dGlobal = document.getElementById('btn-3d-global');
+
+const elPatchbayHost = document.getElementById('patchbay-visual-host');
 
 const elSetlist = document.getElementById('setlist-list');
 const btnStagePrev = document.getElementById('btn-stage-prev');
@@ -100,6 +121,9 @@ const state = {
   lang: 'pt',
   macroX: 0.5,
   macroY: 0.5,
+  macroCurve: 'linear',
+  rackOpen: false,
+  rackTab: 'xy',
   binaural: {
     enabled: false,
     azimuthDeg: 0,
@@ -113,7 +137,34 @@ function setStatus(text) {
   if (elStatus) elStatus.textContent = text;
 }
 
-// ── 16 Temas Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR) ──
+function pulseTabLed(sourceSlug) {
+  const led = tabLeds[sourceSlug];
+  if (!led) return;
+  led.classList.add('is-live');
+  clearTimeout(led._timer);
+  led._timer = setTimeout(() => led.classList.remove('is-live'), 220);
+}
+
+// ── Cockpit Rack Inferior Retrátil ──
+function setRackOpen(open, tabName = null) {
+  state.rackOpen = Boolean(open);
+  if (tabName) state.rackTab = tabName;
+  if (elRack) elRack.hidden = !state.rackOpen;
+  if (btnRackToggle) {
+    btnRackToggle.classList.toggle('is-active', state.rackOpen);
+    btnRackToggle.textContent = state.rackOpen ? '⌄ Rack' : '⌃ Rack';
+  }
+  for (const t of rackTabs) t.classList.toggle('is-active', t.dataset.rackTab === state.rackTab);
+  for (const p of rackPanels) p.hidden = p.dataset.rackPanel !== state.rackTab;
+}
+
+btnRackToggle?.addEventListener('click', () => setRackOpen(!state.rackOpen));
+btnRackClose?.addEventListener('click', () => setRackOpen(false));
+for (const tab of rackTabs) {
+  tab.addEventListener('click', () => setRackOpen(true, tab.dataset.rackTab));
+}
+
+// ── 16 Temas Canônicos Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR) ──
 function initThemeAndLang() {
   if (selTheme) {
     selTheme.replaceChildren();
@@ -212,38 +263,40 @@ for (const btn of focusBtns) {
   });
 }
 
-function toggleDrawer(id) {
-  for (const d of drawers) {
-    const open = d.id === id && d.hidden;
-    d.hidden = !open;
-  }
-  for (const b of drawerToggles) {
-    const target = document.getElementById(b.dataset.drawer);
-    b.classList.toggle('is-active', Boolean(target && !target.hidden));
-  }
-}
-
-for (const btn of drawerToggles) btn.addEventListener('click', () => toggleDrawer(btn.dataset.drawer));
-for (const btn of closeDrawerBtns) {
-  btn.addEventListener('click', () => {
-    for (const d of drawers) d.hidden = true;
-    for (const b of drawerToggles) b.classList.remove('is-active');
-  });
-}
-
-// ── Master Clock (AudioWorklet zero-jitter com fallback automático) ──
+// ── Audio Master Bus (AudioWorklet Limiter + LUFS) + WebGL2 Spectrum + Master Clock ──
 const sessionRecorder = new SuiteSessionRecorder();
 const nativeBridge = new NativeDawBridge();
 const wasmBridge = new DreamWasmBridge();
+const masterBus = new SuiteAudioMasterBus({
+  onMeter: (m) => {
+    if (elMasterLufs) elMasterLufs.textContent = `${m.lufs.toFixed(1)} LUFS`;
+  }
+});
+const spectrumRenderer = new MasterSpectrumRenderer(elMasterSpecCanvas);
+if (elGlBackend) {
+  elGlBackend.textContent = spectrumRenderer.backend === 'webgl2' ? 'WebGL2' : '2D';
+}
+
+btnMasterLimiter?.addEventListener('click', async () => {
+  await masterBus.init();
+  const on = masterBus.setLimiter(!masterBus.limiterEnabled);
+  btnMasterLimiter.classList.toggle('is-active', on);
+  setStatus(on ? 'Limiter Master Brickwall (-0.3 dBFS) ATIVO' : 'Limiter Master em bypass');
+});
+
 const clock = new WorkletClockBridge(100, (tick) => {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'clock', ...tick });
-  if (tick.playing && tick.isQuarter && elClockLed) {
-    elClockLed.classList.add('is-beat');
-    setTimeout(() => elClockLed.classList.remove('is-beat'), 110);
+  if (tick.playing && tick.isQuarter) {
+    masterBus.pulseActivity(0.55);
+    if (elClockLed) {
+      elClockLed.classList.add('is-beat');
+      setTimeout(() => elClockLed.classList.remove('is-beat'), 110);
+    }
   }
 });
 
 btnClockToggle?.addEventListener('click', async () => {
+  await masterBus.init();
   const playing = await clock.toggle();
   const pack = getLangPack(state.lang);
   btnClockToggle.textContent = playing ? pack.clockStop : pack.clockPlay;
@@ -265,19 +318,28 @@ btnClockTap?.addEventListener('click', () => {
   setStatus(`Tap Tempo: ${bpm} BPM`);
 });
 
-// ── XY Macro-Grid + Gesture Loop Recorder ──
+// ── XY Macro-Grid + Curva de Resposta + Gesture Loop Recorder ──
 const gestureRecorder = new GestureLoopRecorder();
 const xyCtx = xyCanvas?.getContext('2d');
 let xyDragging = false;
 
+selMacroCurve?.addEventListener('change', () => {
+  state.macroCurve = selMacroCurve.value;
+  broadcastMacro(state.macroX, state.macroY);
+  setStatus(`Curva Macro XY: ${state.macroCurve}`);
+});
+
 function broadcastMacro(x, y) {
   state.macroX = Math.max(0, Math.min(1, x));
   state.macroY = Math.max(0, Math.min(1, y));
-  if (valMacroX) valMacroX.textContent = `X: ${Math.round(state.macroX * 100)}%`;
-  if (valMacroY) valMacroY.textContent = `Y: ${Math.round(state.macroY * 100)}%`;
-  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'macro', x: state.macroX, y: state.macroY });
+  const sx = shapeMacroCurve(state.macroX, state.macroCurve);
+  const sy = shapeMacroCurve(state.macroY, state.macroCurve);
+  if (valMacroX) valMacroX.textContent = `X: ${Math.round(sx * 100)}%`;
+  if (valMacroY) valMacroY.textContent = `Y: ${Math.round(sy * 100)}%`;
+  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'macro', x: sx, y: sy, curve: state.macroCurve });
   sessionRecorder.recordEvent('macro', { x: state.macroX, y: state.macroY });
-  if (nativeBridge.host.osc || nativeBridge.host.auv3) nativeBridge.sendOsc('/sayr/macro/xy', [state.macroX, state.macroY]);
+  masterBus.pulseActivity(0.35 + (sx + sy) * 0.25);
+  if (nativeBridge.host.osc || nativeBridge.host.auv3) nativeBridge.sendOsc('/sayr/macro/xy', [sx, sy]);
 }
 
 function drawXyPad() {
@@ -286,7 +348,7 @@ function drawXyPad() {
   const h = xyCanvas.height;
   xyCtx.clearRect(0, 0, w, h);
 
-  xyCtx.strokeStyle = 'rgba(245, 194, 107, 0.14)';
+  xyCtx.strokeStyle = 'rgba(223, 184, 108, 0.16)';
   xyCtx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     xyCtx.beginPath();
@@ -300,7 +362,7 @@ function drawXyPad() {
   }
 
   if (gestureRecorder.points.length > 1) {
-    xyCtx.strokeStyle = gestureRecorder.recording ? '#ff5d73' : 'rgba(59, 228, 208, 0.65)';
+    xyCtx.strokeStyle = gestureRecorder.recording ? '#ff5d73' : 'rgba(59, 228, 208, 0.7)';
     xyCtx.lineWidth = 2;
     xyCtx.beginPath();
     gestureRecorder.points.forEach((pt, idx) => {
@@ -314,12 +376,12 @@ function drawXyPad() {
 
   const cx = state.macroX * w;
   const cy = (1 - state.macroY) * h;
-  const grad = xyCtx.createRadialGradient(cx, cy, 2, cx, cy, 24);
-  grad.addColorStop(0, 'rgba(245, 194, 107, 0.95)');
-  grad.addColorStop(1, 'rgba(245, 194, 107, 0)');
+  const grad = xyCtx.createRadialGradient(cx, cy, 2, cx, cy, 22);
+  grad.addColorStop(0, 'rgba(223, 184, 108, 0.95)');
+  grad.addColorStop(1, 'rgba(223, 184, 108, 0)');
   xyCtx.fillStyle = grad;
   xyCtx.beginPath();
-  xyCtx.arc(cx, cy, 24, 0, Math.PI * 2);
+  xyCtx.arc(cx, cy, 22, 0, Math.PI * 2);
   xyCtx.fill();
 
   xyCtx.fillStyle = '#fff6e0';
@@ -379,10 +441,10 @@ function drawRadar() {
   const h = radarCanvas.height;
   const cx = w / 2;
   const cy = h / 2;
-  const maxR = Math.min(cx, cy) - 14;
+  const maxR = Math.min(cx, cy) - 10;
   radarCtx.clearRect(0, 0, w, h);
 
-  radarCtx.strokeStyle = 'rgba(59, 228, 208, 0.18)';
+  radarCtx.strokeStyle = 'rgba(59, 228, 208, 0.2)';
   radarCtx.lineWidth = 1;
   for (let i = 1; i <= 3; i++) {
     radarCtx.beginPath();
@@ -390,9 +452,9 @@ function drawRadar() {
     radarCtx.stroke();
   }
 
-  radarCtx.fillStyle = 'rgba(245, 194, 107, 0.35)';
+  radarCtx.fillStyle = 'rgba(223, 184, 108, 0.35)';
   radarCtx.beginPath();
-  radarCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+  radarCtx.arc(cx, cy, 7, 0, Math.PI * 2);
   radarCtx.fill();
 
   const rad = (state.binaural.azimuthDeg * Math.PI) / 180;
@@ -400,15 +462,15 @@ function drawRadar() {
   const sx = cx + Math.sin(rad) * normR * maxR;
   const sy = cy - Math.cos(rad) * normR * maxR;
 
-  radarCtx.strokeStyle = 'rgba(245, 194, 107, 0.45)';
+  radarCtx.strokeStyle = 'rgba(223, 184, 108, 0.5)';
   radarCtx.beginPath();
   radarCtx.moveTo(cx, cy);
   radarCtx.lineTo(sx, sy);
   radarCtx.stroke();
 
-  radarCtx.fillStyle = state.binaural.enabled ? '#3be4d0' : '#f5c26b';
+  radarCtx.fillStyle = state.binaural.enabled ? '#3be4d0' : '#dfb86c';
   radarCtx.beginPath();
-  radarCtx.arc(sx, sy, 7, 0, Math.PI * 2);
+  radarCtx.arc(sx, sy, 6, 0, Math.PI * 2);
   radarCtx.fill();
 }
 
@@ -442,12 +504,25 @@ rng3dOrbit?.addEventListener('input', () => {
   broadcastBinaural();
 });
 
-btn3dGlobal?.addEventListener('click', () => {
-  state.binaural.enabled = !state.binaural.enabled;
-  btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
-  btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
+function setBinauralEnabled(flag) {
+  state.binaural.enabled = Boolean(flag);
+  if (btn3dGlobal) {
+    btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
+    btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
+  }
   broadcastBinaural();
   setStatus(state.binaural.enabled ? 'Binaural 3D HRTF global ativo' : 'Binaural 3D global desativado');
+}
+
+btn3dGlobal?.addEventListener('click', () => setBinauralEnabled(!state.binaural.enabled));
+
+// ── Patchbay Visual Interativo (SVG) ──
+const patchbayModel = new SuitePatchbayModel();
+mountVisualPatchbay(elPatchbayHost, patchbayModel, {
+  onChange: (routes) => {
+    syncChannel?.postMessage({ source: SUITE_SLUG, type: 'patchbay-route', routes });
+    setStatus(`Patchbay: ${routes.length} conexões ativas`);
+  }
 });
 
 // ── Modo Palco (Setlist Manager) ──
@@ -456,18 +531,16 @@ const setlist = new SetlistManager(DEFAULT_SETLIST);
 function fireCue(cue) {
   if (!cue) return;
   clock.setBpm(cue.bpm);
-  rngClockBpm.value = String(cue.bpm);
-  valClockBpm.textContent = `${cue.bpm} BPM`;
+  if (rngClockBpm) rngClockBpm.value = String(cue.bpm);
+  if (valClockBpm) valClockBpm.textContent = `${cue.bpm} BPM`;
   broadcastMacro(cue.macroX, cue.macroY);
   if (cue.binaural) {
     Object.assign(state.binaural, cue.binaural);
-    rng3dElev.value = String(state.binaural.elevationDeg);
-    val3dElev.textContent = `${state.binaural.elevationDeg}°`;
-    rng3dOrbit.value = String(state.binaural.autoOrbitHz);
-    val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
-    btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
-    btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
-    broadcastBinaural();
+    if (rng3dElev) rng3dElev.value = String(state.binaural.elevationDeg);
+    if (val3dElev) val3dElev.textContent = `${state.binaural.elevationDeg}°`;
+    if (rng3dOrbit) rng3dOrbit.value = String(state.binaural.autoOrbitHz);
+    if (val3dOrbit) val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
+    setBinauralEnabled(state.binaural.enabled);
   }
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'setlist-recall', cueId: cue.id, targets: cue.targets });
   renderSetlist();
@@ -528,8 +601,8 @@ function applySuitePack(pack) {
   if (pack.studio) {
     if (typeof pack.studio.bpm === 'number') {
       clock.setBpm(pack.studio.bpm);
-      rngClockBpm.value = String(clock.bpm);
-      valClockBpm.textContent = `${clock.bpm} BPM`;
+      if (rngClockBpm) rngClockBpm.value = String(clock.bpm);
+      if (valClockBpm) valClockBpm.textContent = `${clock.bpm} BPM`;
     }
     if (typeof pack.studio.macroX === 'number' && typeof pack.studio.macroY === 'number') {
       broadcastMacro(pack.studio.macroX, pack.studio.macroY);
@@ -626,13 +699,11 @@ function renderDiagnostics() {
   elDiagCaps.replaceChildren();
   const caps = [
     ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
-    ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
-    ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
-    ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v7' : 'Indisponível'],
+    ['Plano Gráfico', spectrumRenderer.backend === 'webgl2' ? 'WebGL2 Shader 60fps' : 'Canvas 2D Fallback'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v8' : 'Indisponível'],
     ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`],
-    ['BLE MIDI (Web Bluetooth)', navigator.bluetooth ? 'Disponível' : 'Indisponível']
+    ['Web MIDI / BLE', `${typeof navigator.requestMIDIAccess === 'function' ? 'MIDI' : '—'} · ${navigator.bluetooth ? 'BLE' : '—'}`]
   ];
   for (const [k, v] of caps) {
     const card = document.createElement('div');
@@ -677,6 +748,10 @@ if (syncChannel) {
   syncChannel.addEventListener('message', (ev) => {
     const m = ev.data;
     if (!m) return;
+    if (m.source && m.source !== SUITE_SLUG) {
+      pulseTabLed(m.source);
+      masterBus.pulseActivity(0.45);
+    }
     if (m.type === 'open-palette') {
       cmdPalette?.open();
     }
@@ -693,27 +768,12 @@ window.addEventListener('keydown', (ev) => {
   else if (ev.key === '2') tabButtons[1]?.click();
   else if (ev.key === '3') tabButtons[2]?.click();
   else if (ev.key === '4') tabButtons[3]?.click();
+  else if (ev.key === '`') setRackOpen(!state.rackOpen);
   else if (ev.key === 'ArrowRight' && ev.shiftKey) fireCue(setlist.step(1));
   else if (ev.key === 'ArrowLeft' && ev.shiftKey) fireCue(setlist.step(-1));
 });
 
-function animLoop(now) {
-  if (gestureRecorder.looping) {
-    const pt = gestureRecorder.sampleAt(now);
-    if (pt) broadcastMacro(pt.x, pt.y);
-  }
-  drawXyPad();
-  drawRadar();
-  requestAnimationFrame(animLoop);
-}
-
-initThemeAndLang();
-applyLayout();
-renderSetlist();
-renderVault();
-renderDiagnostics();
-requestAnimationFrame(animLoop);
-// ── Fase 2: Scala (.scl/.kbm), BLE MIDI e Timeline Session Recorder ──
+// ── Scala (.scl/.kbm), BLE MIDI e Timeline Session Recorder ──
 const selScalaPreset = document.getElementById('sel-scala-preset');
 const inpScalaScl = document.getElementById('inp-scala-scl');
 const inpScalaKbm = document.getElementById('inp-scala-kbm');
@@ -723,6 +783,7 @@ const btnBleMidi = document.getElementById('btn-ble-midi');
 const btnSessionRec = document.getElementById('btn-session-rec');
 const btnSessionReplay = document.getElementById('btn-session-replay');
 const btnSessionExport = document.getElementById('btn-session-export');
+const inpSessionImport = document.getElementById('inp-session-import');
 
 let activeScale = SCALA_PRESETS['24-tet'];
 let activeKbm = null;
@@ -732,6 +793,7 @@ function applyScalaTuning(scale, kbm = activeKbm, { silent = false } = {}) {
   activeKbm = kbm;
   const tableHz = buildFrequencyTable(scale, kbm);
   const refHz = kbm?.referenceHz || 440;
+  spectrumRenderer.setScaleDegrees(scale.cents.length);
   if (valScalaInfo) valScalaInfo.textContent = `${scale.name} (${scale.cents.length} graus) · A4=${refHz}Hz`;
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'tuning-sync', name: scale.name, refHz, tableHz });
   if (!silent) {
@@ -739,13 +801,6 @@ function applyScalaTuning(scale, kbm = activeKbm, { silent = false } = {}) {
     setStatus(`Afinação: ${scale.name}`);
   }
   nativeBridge.pushMtsEspTable(scale.name, tableHz);
-}
-
-applyScalaTuning(activeScale, activeKbm, { silent: true });
-for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
-  iframe.addEventListener('load', () => {
-    applyScalaTuning(activeScale, activeKbm, { silent: true });
-  });
 }
 
 if (selScalaPreset) {
@@ -763,28 +818,28 @@ if (selScalaPreset) {
   });
 }
 
+applyScalaTuning(activeScale, activeKbm, { silent: true });
+for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
+  iframe.addEventListener('load', () => {
+    applyScalaTuning(activeScale, activeKbm, { silent: true });
+    syncChannel?.postMessage({ source: SUITE_SLUG, type: 'theme-sync', theme: state.theme });
+  });
+}
+
 inpScalaScl?.addEventListener('change', async () => {
   const f = inpScalaScl.files?.[0];
   if (!f) return;
-  try {
-    applyScalaTuning(parseScalaScl(await f.text()));
-  } catch (err) {
-    setStatus(`Erro .scl: ${err.message}`);
-  } finally {
-    inpScalaScl.value = '';
-  }
+  try { applyScalaTuning(parseScalaScl(await f.text())); }
+  catch (err) { setStatus(`Erro .scl: ${err.message}`); }
+  finally { inpScalaScl.value = ''; }
 });
 
 inpScalaKbm?.addEventListener('change', async () => {
   const f = inpScalaKbm.files?.[0];
   if (!f) return;
-  try {
-    applyScalaTuning(activeScale, parseScalaKbm(await f.text()));
-  } catch (err) {
-    setStatus(`Erro .kbm: ${err.message}`);
-  } finally {
-    inpScalaKbm.value = '';
-  }
+  try { applyScalaTuning(activeScale, parseScalaKbm(await f.text())); }
+  catch (err) { setStatus(`Erro .kbm: ${err.message}`); }
+  finally { inpScalaKbm.value = ''; }
 });
 
 btnScalaExport?.addEventListener('click', () => {
@@ -872,7 +927,6 @@ btnSessionExport?.addEventListener('click', () => {
   setStatus('.sayrsession.json exportado');
 });
 
-const inpSessionImport = document.getElementById('inp-session-import');
 inpSessionImport?.addEventListener('change', async () => {
   const file = inpSessionImport.files?.[0];
   if (!file) return;
@@ -886,7 +940,7 @@ inpSessionImport?.addEventListener('change', async () => {
   }
 });
 
-// ── Fase 5 (v2.6.0): Paleta de Comandos (⌘K / Ctrl+K), Perfis de Onboarding e Ponte WASM ──
+// ── Command Deck ⌘K v2 (Paramétrico + Atalhos + Recentes + 3 Perfis) ──
 function applyOnboardingProfile(profile) {
   const cfg = profile.config;
   state.layout = cfg.layout;
@@ -903,11 +957,7 @@ function applyOnboardingProfile(profile) {
     if (val3dElev) val3dElev.textContent = `${state.binaural.elevationDeg}°`;
     if (rng3dOrbit) rng3dOrbit.value = String(state.binaural.autoOrbitHz);
     if (val3dOrbit) val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
-    if (btn3dGlobal) {
-      btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
-      btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
-    }
-    broadcastBinaural();
+    setBinauralEnabled(state.binaural.enabled);
   }
   if (cfg.scalaPreset && SCALA_PRESETS[cfg.scalaPreset]) {
     if (selScalaPreset) selScalaPreset.value = cfg.scalaPreset;
@@ -921,18 +971,21 @@ const paletteCommands = [
     title: p.title,
     subtitle: p.subtitle,
     category: 'Perfil',
+    shortcut: p.shortcut,
     keywords: p.keywords,
     run: () => applyOnboardingProfile(p)
   })),
-  { title: 'Layout 1×1 (Foco)', subtitle: 'Exibe um único motor em tela cheia', category: 'Layout', keywords: 'single foco 1x1', run: () => { state.layout = 'single'; applyLayout(); } },
-  { title: 'Layout 2×1 (Dividido)', subtitle: 'Dois motores lado a lado', category: 'Layout', keywords: 'split dividido 2x1', run: () => { state.layout = 'split'; applyLayout(); } },
-  { title: 'Layout 2×2 (Matriz)', subtitle: 'Todos os 4 motores simultâneos', category: 'Layout', keywords: 'quad matriz 2x2', run: () => { state.layout = 'quad'; applyLayout(); } },
-  { title: 'Alternar Clock Mestre', subtitle: 'Inicia ou pausa o pulso sincronizado', category: 'Clock', keywords: 'play stop bpm clock', run: () => btnClockToggle?.click() },
-  { title: 'Abrir Macro XY', subtitle: 'Gaveta do pad XY e gravador de gestos', category: 'Gaveta', keywords: 'xy macro gesto', run: () => toggleDrawer('drawer-xy') },
-  { title: 'Abrir Radar 3D HRTF', subtitle: 'Espacialização binaural global', category: 'Gaveta', keywords: '3d radar binaural hrtf', run: () => toggleDrawer('drawer-3d') },
-  { title: 'Abrir Modo Palco', subtitle: 'Setlist de cenas ao vivo', category: 'Gaveta', keywords: 'palco setlist live', run: () => toggleDrawer('drawer-stage') },
-  { title: 'Abrir Cofre .sayrpack', subtitle: 'Salvar, exportar e importar packs v3', category: 'Gaveta', keywords: 'cofre vault sayrpack', run: () => toggleDrawer('drawer-vault') },
-  { title: 'Abrir Diagnóstico & Scala', subtitle: 'Afinação .scl/.kbm, BLE MIDI e WASM', category: 'Gaveta', keywords: 'diagnostico scala ble midi wasm', run: () => toggleDrawer('drawer-diag') },
+  { title: 'Layout 1×1 (Foco)', subtitle: 'Exibe um único motor em tela cheia', category: 'Layout', shortcut: 'layout 1', keywords: 'single foco 1x1', run: () => { state.layout = 'single'; applyLayout(); } },
+  { title: 'Layout 2×1 (Dividido)', subtitle: 'Dois motores lado a lado', category: 'Layout', shortcut: 'layout 2', keywords: 'split dividido 2x1', run: () => { state.layout = 'split'; applyLayout(); } },
+  { title: 'Layout 2×2 (Matriz)', subtitle: 'Todos os 4 motores simultâneos', category: 'Layout', shortcut: 'layout 4', keywords: 'quad matriz 2x2', run: () => { state.layout = 'quad'; applyLayout(); } },
+  { title: 'Alternar Clock Mestre', subtitle: 'Inicia ou pausa o pulso sincronizado', category: 'Clock', shortcut: 'bpm 120', keywords: 'play stop bpm clock', run: () => btnClockToggle?.click() },
+  { title: 'Alternar Cockpit Rack', subtitle: 'Abre ou recolhe o rack inferior', category: 'Rack', shortcut: '`', keywords: 'rack painel cockpit', run: () => setRackOpen(!state.rackOpen) },
+  { title: 'Rack: XY Macro & Gestos', subtitle: 'Modulação simultânea e curva de resposta', category: 'Rack', shortcut: 'rack xy', keywords: 'xy macro gesto curva', run: () => setRackOpen(true, 'xy') },
+  { title: 'Rack: Radar 3D HRTF', subtitle: 'Espacialização binaural global', category: 'Rack', shortcut: 'rack 3d', keywords: '3d radar binaural hrtf', run: () => setRackOpen(true, '3d') },
+  { title: 'Rack: Patchbay Visual SVG', subtitle: 'Cabos interativos entre módulos', category: 'Rack', shortcut: 'rack patch', keywords: 'patchbay cabos roteamento', run: () => setRackOpen(true, 'patch') },
+  { title: 'Rack: Modo Palco', subtitle: 'Setlist de cenas ao vivo', category: 'Rack', shortcut: 'Shift+→', keywords: 'palco setlist live', run: () => setRackOpen(true, 'stage') },
+  { title: 'Rack: Cofre & Timeline', subtitle: '.sayrpack/v3 e .sayrsession.json', category: 'Rack', shortcut: 'rack vault', keywords: 'cofre vault sayrpack timeline', run: () => setRackOpen(true, 'vault') },
+  { title: 'Rack: Hub, Scala & WASM', subtitle: 'Afinação .scl/.kbm, BLE MIDI e telemetria', category: 'Rack', shortcut: 'rack hub', keywords: 'diagnostico scala ble midi wasm', run: () => setRackOpen(true, 'hub') },
   ...Object.entries(SCALA_PRESETS).map(([id, sc]) => ({
     title: `Afinação: ${sc.name}`,
     subtitle: `${sc.cents.length} graus · broadcast + MTS-ESP`,
@@ -945,7 +998,7 @@ const paletteCommands = [
   })),
   ...DREAM_THEMES.map((t) => ({
     title: `Tema: ${t.label}`,
-    subtitle: 'Sincroniza paleta Atelier na suíte',
+    subtitle: 'Sincroniza paleta Atelier na suíte e nos 4 apps',
     category: 'Tema',
     keywords: `tema theme ${t.id} ${t.label}`,
     run: () => {
@@ -955,10 +1008,54 @@ const paletteCommands = [
   }))
 ];
 
-const cmdPalette = mountCommandPalette({ commands: paletteCommands });
+const cmdPalette = mountCommandPalette({
+  commands: paletteCommands,
+  onParametric: (cmd) => {
+    if (cmd.kind === 'bpm') {
+      const bpm = clock.setBpm(cmd.value);
+      if (rngClockBpm) rngClockBpm.value = String(bpm);
+      if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
+      setStatus(`Clock → ${bpm} BPM`);
+    } else if (cmd.kind === 'cue') {
+      const cue = setlist.select(cmd.value);
+      if (cue) fireCue(cue);
+    } else if (cmd.kind === '3d') {
+      setBinauralEnabled(cmd.value);
+    } else if (cmd.kind === 'layout') {
+      state.layout = cmd.value;
+      applyLayout();
+      setStatus(`Layout → ${cmd.value}`);
+    } else if (cmd.kind === 'rack') {
+      if (cmd.value === 'off') setRackOpen(false);
+      else if (cmd.value === 'on') setRackOpen(true);
+      else setRackOpen(true, cmd.value);
+    }
+  }
+});
+
 const btnCmdPalette = document.getElementById('btn-cmd-palette');
 btnCmdPalette?.addEventListener('click', () => cmdPalette.open());
 
-wasmBridge.init().then(() => renderDiagnostics());
+function animLoop(now) {
+  if (gestureRecorder.looping) {
+    const pt = gestureRecorder.sampleAt(now);
+    if (pt) broadcastMacro(pt.x, pt.y);
+  }
+  if (state.rackOpen) {
+    if (state.rackTab === 'xy') drawXyPad();
+    else if (state.rackTab === '3d') drawRadar();
+    const bins = masterBus.sampleSpectrum(now / 1000);
+    spectrumRenderer.draw(bins, now / 1000);
+  }
+  requestAnimationFrame(animLoop);
+}
 
-console.info(`[${SUITE_SLUG}] v2.6.1 pronta (16 Temas Canônicos, ⌘K via Iframe, Import .sayrsession, Ponte WASM Zero-404, Tauri Loopback OSC).`);
+initThemeAndLang();
+applyLayout();
+renderSetlist();
+renderVault();
+renderDiagnostics();
+wasmBridge.init().then(() => renderDiagnostics());
+requestAnimationFrame(animLoop);
+
+console.info(`[${SUITE_SLUG}] v3.0.0 pronta (Cockpit Rack, Command Deck ⌘K v2 Paramétrico, Patchbay Visual SVG, Audio Master Bus LUFS/Limiter, Espectro WebGL2 + Scala).`);

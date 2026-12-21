@@ -1,6 +1,6 @@
 {
   "name": "app-sayr-dream-suite",
-  "version": "2.6.1",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com paridade Fase 10 Sayr Audio Labs (Command Palette ⌘K + 3 Perfis, SSOT SHA-256, Ponte C++20 WASM + AudioWorklet, FFI Tauri, AUv3 C++20, Scala/BLE-MIDI DSP, Playwright E2E e Security Audit 5/5).",
