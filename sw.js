@@ -1,11 +1,12 @@
 const CACHE_PREFIX = 'sayr-dream-suite-';
-const CACHE_NAME = 'sayr-dream-suite-v8';
+const CACHE_NAME = 'sayr-dream-suite-v9';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/wasm/manifest.json',
+  './src/ui/dream-theme-tokens.css',
   './src/suite-styles.css',
   './src/suite-main.js',
   './src/core/suite-engine.js',
@@ -22,7 +23,9 @@ const PRECACHE_URLS = [
   './src/core/dream-wasm-bridge.js',
   './src/core/visual-patchbay.js',
   './src/core/suite-audio-master.js',
-  './src/ui/master-spectrum-gl.js'
+  './src/ui/master-spectrum-gl.js',
+  './src/ui/dream-controls.js',
+  './src/ui/kinetic-stage-fx.js'
 ];
 
 self.addEventListener('install', (event) => {

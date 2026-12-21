@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const SLUG = 'sayr-dream-suite';
@@ -16,6 +15,7 @@ const requiredFiles = [
   'README.md',
   'RELEASE_CHECKLIST.md',
   '.nojekyll',
+  'src/ui/dream-theme-tokens.css',
   'src/suite-styles.css',
   'src/suite-main.js',
   'src/core/suite-engine.js',
@@ -27,6 +27,8 @@ const requiredFiles = [
   'src/core/suite-audio-master.js',
   'src/dsp/suite-master-worklet.js',
   'src/ui/master-spectrum-gl.js',
+  'src/ui/dream-controls.js',
+  'src/ui/kinetic-stage-fx.js',
   'scripts/security-audit.mjs',
   'scripts/qa-suite.mjs',
   'scripts/smoke-suite.mjs',
@@ -63,7 +65,7 @@ for (const req of requiredFiles) {
   check(fs.existsSync(req), `Arquivo obrigatório ausente: ${req}`);
 }
 
-for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'src/core/command-palette.js', 'src/core/dream-wasm-bridge.js', 'src/core/visual-patchbay.js', 'src/core/suite-audio-master.js', 'src/dsp/suite-master-worklet.js', 'src/ui/master-spectrum-gl.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs', 'scripts/check-shared-wave4.mjs', 'src/core/dream-i18n.js', 'src/core/dream-pack-vault.js', 'scripts/security-audit.mjs', 'scripts/qa-suite.mjs', 'scripts/smoke-suite.mjs', 'scripts/e2e-suite.mjs', 'src/dsp/master-clock-worklet.js', 'src/core/worklet-clock-bridge.js', 'src/core/scala-tuning-engine.js', 'src/core/ble-midi-bridge.js', 'src/core/suite-session-recorder.js', 'src/core/native-daw-bridge.js', 'scripts/install-hooks.mjs']) {
+for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'src/core/command-palette.js', 'src/core/dream-wasm-bridge.js', 'src/core/visual-patchbay.js', 'src/core/suite-audio-master.js', 'src/dsp/suite-master-worklet.js', 'src/ui/master-spectrum-gl.js', 'src/ui/dream-controls.js', 'src/ui/kinetic-stage-fx.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs', 'scripts/check-shared-wave4.mjs', 'src/core/dream-i18n.js', 'src/core/dream-pack-vault.js', 'scripts/security-audit.mjs', 'scripts/qa-suite.mjs', 'scripts/smoke-suite.mjs', 'scripts/e2e-suite.mjs', 'src/dsp/master-clock-worklet.js', 'src/core/worklet-clock-bridge.js', 'src/core/scala-tuning-engine.js', 'src/core/ble-midi-bridge.js', 'src/core/suite-session-recorder.js', 'src/core/native-daw-bridge.js', 'scripts/install-hooks.mjs']) {
   try {
     execFileSync(process.execPath, ['--check', jsFile], { stdio: 'pipe' });
   } catch (err) {
@@ -75,7 +77,7 @@ for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 
 
 const sw = fs.readFileSync('sw.js', 'utf8');
 check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
-check(sw.includes(`CACHE_NAME = '${SLUG}-v8'`), `sw.js sem CACHE_NAME '${SLUG}-v8'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v9'`), `sw.js sem CACHE_NAME '${SLUG}-v9'`);
 
 const html = fs.readFileSync('index.html', 'utf8');
 const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
@@ -86,13 +88,15 @@ if (csp) {
   check(csp[1].includes("frame-src 'self'"), 'CSP sem frame-src self');
 }
 
-const css = fs.readFileSync('src/suite-styles.css', 'utf8');
-const openB = (css.match(/\{/g) || []).length;
-const closeB = (css.match(/\}/g) || []).length;
-check(openB === closeB, `CSS desbalanceado: ${openB}/${closeB}`);
+for (const cssFile of ['src/ui/dream-theme-tokens.css', 'src/suite-styles.css']) {
+  const css = fs.readFileSync(cssFile, 'utf8');
+  const openB = (css.match(/\{/g) || []).length;
+  const closeB = (css.match(/\}/g) || []).length;
+  check(openB === closeB, `CSS desbalanceado em ${cssFile}: ${openB}/${closeB}`);
+}
 
 if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.0.0, PWA v8, Cockpit Rack, ⌘K v2 Paramétrico, Patchbay Visual SVG, Audio Master Bus LUFS/Limiter, Espectro WebGL2).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v3.4.0, PWA v9, Observatório Óptico-Cinético, 5 Controles SVG, Telemetria 60fps, Constelação de Plasma, WebGL2 Dicroico).`);

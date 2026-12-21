@@ -32,6 +32,7 @@ import { DreamWasmBridge } from '../src/core/dream-wasm-bridge.js';
 import { SuitePatchbayModel } from '../src/core/visual-patchbay.js';
 import { SuiteAudioMasterBus, shapeMacroCurve } from '../src/core/suite-audio-master.js';
 import { MasterSpectrumRenderer } from '../src/ui/master-spectrum-gl.js';
+import { INSTRUMENT_PALETTES, KineticStageFX } from '../src/ui/kinetic-stage-fx.js';
 
 test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
   const ticks = [];
@@ -80,8 +81,9 @@ test('Wave 4 SFZ generator: gera definição SFZ válida pronta para DAW', () =>
   assert.ok(sfz.includes('<region>'));
 });
 
-test('Dream i18n & Atelier: 16 temas e 6 idiomas (incluindo Árabe RTL)', () => {
-  assert.equal(DREAM_THEMES.length, 16);
+test('Dream i18n & Observatório: 4 temas Dream + 16 temas canônicos Labs e 6 idiomas (incluindo Árabe RTL)', () => {
+  assert.equal(DREAM_THEMES.length, 20);
+  assert.equal(DREAM_THEMES[0].id, 'abyssal_dichroic');
   assert.equal(Object.keys(DREAM_LANGS).length, 6);
   assert.equal(getLangPack('ar').dir, 'rtl');
   assert.equal(getLangPack('pt').dir, 'ltr');
@@ -245,4 +247,26 @@ test('v3.0.0 Cockpit: ⌘K v2 Paramétrico, Patchbay Visual SVG, Audio Master Bu
   assert.equal(gl.backend, 'none');
   gl.setScaleDegrees(24);
   assert.equal(gl.scaleDegrees, 24);
+});
+
+test('v3.4.0 Observatório Cinético (D1–D4): paletas por instrumento, KineticStageFX, WebGL2 accent e SSOT Observatory', () => {
+  assert.equal(Object.keys(INSTRUMENT_PALETTES).length, 4);
+  assert.equal(INSTRUMENT_PALETTES.kinetix.hex, '#36f5e1');
+  assert.equal(INSTRUMENT_PALETTES.optic.hex, '#ff4f8b');
+
+  const fakeRoot = { style: { vars: {}, setProperty(k, v) { this.vars[k] = v; } } };
+  const fx = new KineticStageFX(fakeRoot);
+  fx.ingestMeter({ lufs: -12, truePeak: 0.85, limiterActive: true });
+  fx.pulseBeat(1);
+  const snap = fx.step(1.5);
+  assert.ok(snap.energy > 0);
+  assert.ok(fakeRoot.style.vars['--audio-energy']);
+  assert.ok(fakeRoot.style.vars['--standby-breath']);
+
+  const gl = new MasterSpectrumRenderer(null);
+  gl.setAccent(INSTRUMENT_PALETTES.body.rgb, INSTRUMENT_PALETTES.body.hex);
+  assert.equal(gl.accentHex, '#b47cff');
+
+  const wave4 = fs.readFileSync(new URL('../apps/tape/src/core/sayr-wave4-engine.js', import.meta.url), 'utf8');
+  assert.ok(wave4.includes('dreamObservatory'));
 });

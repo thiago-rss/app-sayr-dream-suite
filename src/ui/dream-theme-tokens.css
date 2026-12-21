@@ -1,0 +1,111 @@
+/* dream-theme-tokens.css — Observatório Óptico-Cinético (4 Temas Assinatura + 16 Canônicos) */
+:root {
+  /* Elo Unificador com o Sayr Audio Labs: o Fio de Ouro Sayr */
+  --sayr-thread: #dfb86c;
+
+  /* Assinaturas Espectrais dos 4 Instrumentos */
+  --inst-tape: #ff9e4a;
+  --inst-kinetix: #36f5e1;
+  --inst-body: #b47cff;
+  --inst-optic: #ff4f8b;
+  --active-inst: var(--inst-tape);
+
+  /* Telemetria 60fps injetada por KineticStageFX */
+  --audio-energy: 0;
+  --audio-peak: 0;
+  --beat-pulse: 0;
+  --standby-breath: 0.5;
+
+  /* Tema Padrão Assinatura: Abyssal Dichroic */
+  --bg: #06070c;
+  --surface: rgba(12, 14, 24, 0.92);
+  --surface-2: rgba(10, 12, 22, 0.96);
+  --border: rgba(54, 245, 225, 0.24);
+  --border-subtle: rgba(180, 124, 255, 0.16);
+  --text: #eef3ff;
+  --muted: #93a0be;
+  --accent: #36f5e1;
+  --cyan: #36f5e1;
+  --violet: #b47cff;
+  --coral: #ff4f8b;
+  --danger: #ff4f8b;
+  --dichroic-grad: linear-gradient(125deg, #36f5e1 0%, #b47cff 52%, #ff4f8b 100%);
+  --glass-sheen: rgba(255, 255, 255, 0.045);
+}
+
+body[data-active-app="tape"] { --active-inst: var(--inst-tape); }
+body[data-active-app="kinetix"] { --active-inst: var(--inst-kinetix); }
+body[data-active-app="body"] { --active-inst: var(--inst-body); }
+body[data-active-app="optic"] { --active-inst: var(--inst-optic); }
+
+/* ── 4 TEMAS ASSINATURA DREAM (Observatório Óptico-Cinético) ── */
+:root[data-theme="abyssal_dichroic"] {
+  --bg: #06070c;
+  --surface: rgba(12, 14, 24, 0.92);
+  --surface-2: rgba(10, 12, 22, 0.96);
+  --border: rgba(54, 245, 225, 0.26);
+  --text: #eef3ff;
+  --muted: #93a0be;
+  --accent: #36f5e1;
+  --cyan: #36f5e1;
+  --violet: #b47cff;
+  --dichroic-grad: linear-gradient(125deg, #36f5e1 0%, #b47cff 52%, #ff4f8b 100%);
+}
+
+:root[data-theme="obsidian_mercury"] {
+  --bg: #050608;
+  --surface: rgba(14, 16, 20, 0.95);
+  --surface-2: rgba(10, 11, 15, 0.98);
+  --border: rgba(210, 224, 240, 0.26);
+  --text: #f4f7fb;
+  --muted: #8f9cad;
+  --accent: #c8dcf2;
+  --cyan: #48f0e0;
+  --violet: #8ba8ff;
+  --dichroic-grad: linear-gradient(125deg, #e2eefc 0%, #48f0e0 55%, #8ba8ff 100%);
+}
+
+:root[data-theme="solar_caustic"] {
+  --bg: #eef2f7;
+  --surface: rgba(235, 240, 248, 0.94);
+  --surface-2: rgba(244, 247, 252, 0.97);
+  --border: rgba(74, 86, 178, 0.26);
+  --text: #121728;
+  --muted: #4b5672;
+  --accent: #4c52c8;
+  --cyan: #0b8a88;
+  --violet: #7b42d6;
+  --dichroic-grad: linear-gradient(125deg, #0b8a88 0%, #4c52c8 55%, #d6336c 100%);
+  --glass-sheen: rgba(18, 23, 40, 0.04);
+}
+
+:root[data-theme="astral_velvet"] {
+  --bg: #090613;
+  --surface: rgba(19, 12, 34, 0.94);
+  --surface-2: rgba(15, 9, 28, 0.97);
+  --border: rgba(218, 120, 255, 0.28);
+  --text: #f4ecff;
+  --muted: #ad9bc7;
+  --accent: #d978ff;
+  --cyan: #4cf0d8;
+  --violet: #ff6eb4;
+  --dichroic-grad: linear-gradient(125deg, #ff6eb4 0%, #b47cff 50%, #4cf0d8 100%);
+}
+
+/* ── 16 TEMAS CANÔNICOS SAYR AUDIO LABS (Paridade Ecossistema) ── */
+:root[data-theme="damascus_oud"] { --bg:#0d0907; --surface:#16100c; --surface-2:rgba(26,18,13,0.96); --border:rgba(223,184,108,0.28); --text:#f3e5d0; --muted:#baa890; --accent:#dfb86c; --cyan:#c8a3de; }
+:root[data-theme="cairo_night"] { --bg:#090c14; --surface:#121828; --surface-2:rgba(14,20,35,0.96); --border:rgba(76,201,240,0.28); --text:#e6edf7; --muted:#97abc7; --accent:#4cc9f0; --cyan:#a78bfa; }
+:root[data-theme="istanbul_ebony"] { --bg:#0c0a0d; --surface:#17121a; --surface-2:rgba(24,18,28,0.96); --border:rgba(224,122,95,0.28); --text:#f4ede4; --muted:#b5a79b; --accent:#e07a5f; --cyan:#dfb86c; }
+:root[data-theme="baghdad_cedar"] { --bg:#100b08; --surface:#1d140f; --surface-2:rgba(29,19,14,0.96); --border:rgba(201,150,91,0.28); --text:#f2e6d8; --muted:#b8a38f; --accent:#c9965b; --cyan:#7bb8de; }
+:root[data-theme="isfahan_lapis"] { --bg:#07101f; --surface:#0f1d35; --surface-2:rgba(12,24,46,0.96); --border:rgba(56,189,248,0.28); --text:#e8f1fb; --muted:#95afc9; --accent:#38bdf8; --cyan:#f59e0b; }
+:root[data-theme="aleppo_obsidian"] { --bg:#08080a; --surface:#131318; --surface-2:rgba(18,18,24,0.96); --border:rgba(167,139,250,0.28); --text:#ececf2; --muted:#a1a1b5; --accent:#a78bfa; --cyan:#38bdf8; }
+:root[data-theme="chiaroscuro"] { --bg:#0a0a0a; --surface:#151515; --surface-2:rgba(20,20,20,0.98); --border:rgba(245,158,11,0.45); --text:#ffffff; --muted:#d4d4d4; --accent:#f59e0b; --cyan:#00f5d4; }
+:root[data-theme="samarqand_teal"] { --bg:#061314; --surface:#0d2224; --surface-2:rgba(10,28,30,0.96); --border:rgba(45,212,191,0.28); --text:#e2f5f3; --muted:#91b8b4; --accent:#2dd4bf; --cyan:#dfb86c; }
+:root[data-theme="fez_ivory"] { --bg:#f7f2e8; --surface:#ece3d2; --surface-2:rgba(252,247,238,0.97); --border:rgba(154,91,19,0.28); --text:#1f1710; --muted:#5c4d3e; --accent:#9a5b13; --cyan:#6d28d9; --glass-sheen:rgba(31,23,16,0.04); }
+:root[data-theme="tezhip_parchment"] { --bg:#f5ede0; --surface:#e8d9c0; --surface-2:rgba(250,242,228,0.97); --border:rgba(143,58,30,0.28); --text:#231810; --muted:#5e493b; --accent:#8f3a1e; --cyan:#0e6b8a; --glass-sheen:rgba(35,24,16,0.04); }
+:root[data-theme="kufic_linen"] { --bg:#f4f2ed; --surface:#e5e1d8; --surface-2:rgba(249,247,242,0.97); --border:rgba(59,89,152,0.28); --text:#1a1c20; --muted:#545863; --accent:#3b5998; --cyan:#9a5b13; --glass-sheen:rgba(26,28,32,0.04); }
+:root[data-theme="andalus_sand"] { --bg:#f5eee4; --surface:#e7dac7; --surface-2:rgba(250,243,233,0.97); --border:rgba(164,74,34,0.28); --text:#211812; --muted:#5c4a3d; --accent:#a44a22; --cyan:#1d6f63; --glass-sheen:rgba(33,24,18,0.04); }
+:root[data-theme="cordoba_stone"] { --bg:#eff0ee; --surface:#dfe2de; --surface-2:rgba(244,246,243,0.97); --border:rgba(109,76,47,0.28); --text:#1c1d1b; --muted:#545752; --accent:#6d4c2f; --cyan:#3b5998; --glass-sheen:rgba(28,29,27,0.04); }
+:root[data-theme="nile_papyrus"] { --bg:#f3eedc; --surface:#e5ddc2; --surface-2:rgba(248,244,228,0.97); --border:rgba(29,111,99,0.28); --text:#1d1c15; --muted:#575444; --accent:#1d6f63; --cyan:#9a5b13; --glass-sheen:rgba(29,28,21,0.04); }
+:root[data-theme="levant_marble"] { --bg:#f7f7f9; --surface:#e8e9f0; --surface-2:rgba(250,250,254,0.97); --border:rgba(91,70,179,0.28); --text:#181822; --muted:#505066; --accent:#5b46b3; --cyan:#0e6b8a; --glass-sheen:rgba(24,24,34,0.04); }
+:root[data-theme="bosphorus_day"] { --bg:#eef4f7; --surface:#dbe7ee; --surface-2:rgba(243,249,252,0.97); --border:rgba(14,107,138,0.28); --text:#102029; --muted:#455d6b; --accent:#0e6b8a; --cyan:#5b46b3; --glass-sheen:rgba(16,32,41,0.04); }

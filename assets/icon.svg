@@ -1,14 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Sayr Dream Suite Observatory Emblem">
   <defs>
-    <radialGradient id="g" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#f5c26b" stop-opacity="0.95"/>
-      <stop offset="55%" stop-color="#7c5cff" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="#0b0d14" stop-opacity="1"/>
+    <radialGradient id="obs-bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#14182b"/>
+      <stop offset="60%" stop-color="#090b14"/>
+      <stop offset="100%" stop-color="#05060a"/>
     </radialGradient>
+    <linearGradient id="dichroic" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#36f5e1"/>
+      <stop offset="48%" stop-color="#b47cff"/>
+      <stop offset="100%" stop-color="#ff4f8b"/>
+    </linearGradient>
+    <linearGradient id="prism-core" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#36f5e1" stop-opacity="0.92"/>
+      <stop offset="50%" stop-color="#b47cff" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#ff9e4a" stop-opacity="0.88"/>
+    </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="#0b0d14"/>
-  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#g)" stroke-width="3.5"/>
-  <circle cx="64" cy="64" r="30" fill="none" stroke="#3be4d0" stroke-width="2" stroke-dasharray="6 5"/>
-  <polygon points="64,18 76,52 110,64 76,76 64,110 52,76 18,64 52,52" fill="url(#g)" opacity="0.88"/>
-  <circle cx="64" cy="64" r="8" fill="#0b0d14" stroke="#f5c26b" stroke-width="2.5"/>
+  <rect width="128" height="128" rx="28" fill="url(#obs-bg)"/>
+  <circle cx="64" cy="64" r="50" fill="none" stroke="url(#dichroic)" stroke-width="1.5" stroke-dasharray="10 6" opacity="0.72"/>
+  <circle cx="64" cy="64" r="41" fill="none" stroke="#36f5e1" stroke-width="1.2" stroke-dasharray="3 5" opacity="0.55"/>
+  <circle cx="64" cy="64" r="32" fill="none" stroke="#b47cff" stroke-width="1.1" stroke-dasharray="7 4" opacity="0.65"/>
+  <polygon points="64,18 76,52 110,64 76,76 64,110 52,76 18,64 52,52" fill="url(#prism-core)" opacity="0.82"/>
+  <circle cx="64" cy="64" r="14" fill="#070912" stroke="#dfb86c" stroke-width="2.2"/>
+  <circle cx="64" cy="64" r="4.5" fill="#dfb86c"/>
 </svg>

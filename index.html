@@ -7,15 +7,19 @@
   <title>Sayr Dream Suite — Estação Modular Unificada</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/ui/dream-theme-tokens.css" />
   <link rel="stylesheet" href="src/suite-styles.css" />
 </head>
-<body data-app-slug="sayr-dream-suite">
+<body data-app-slug="sayr-dream-suite" data-active-app="tape">
   <div class="suite-shell" id="suite-shell">
     <header class="suite-topbar">
       <div class="suite-brand">
-        <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
+        <div class="suite-emblem-wrap">
+          <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
+          <span class="suite-emblem-orbit" aria-hidden="true"></span>
+        </div>
         <div class="suite-titles">
-          <span class="suite-kicker">SAYR AUDIO LABS · v3.0</span>
+          <span class="suite-kicker">SAYR OBSERVATORY · v3.4</span>
           <span class="suite-name">Sayr Dream Suite</span>
         </div>
         <span id="suite-status" class="suite-status">4 Motores Conectados</span>
@@ -126,6 +130,7 @@
           <div class="rack-col-canvas">
             <canvas id="radar-3d-canvas" width="150" height="150" aria-label="Radar 3D HRTF"></canvas>
           </div>
+          <div id="orbital-azimuth-host" class="rack-col-dial"></div>
           <div class="rack-col-controls">
             <p id="hint-3d" class="drawer-hint">Posicione a fonte no campo 360° (fones recomendados) ou ative a órbita automática.</p>
             <div class="drawer-controls">

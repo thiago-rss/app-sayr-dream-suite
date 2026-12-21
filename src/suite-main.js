@@ -26,6 +26,19 @@ import { DreamWasmBridge } from './core/dream-wasm-bridge.js';
 import { SuitePatchbayModel, mountVisualPatchbay } from './core/visual-patchbay.js';
 import { SuiteAudioMasterBus, shapeMacroCurve } from './core/suite-audio-master.js';
 import { MasterSpectrumRenderer } from './ui/master-spectrum-gl.js';
+import {
+  attachEclipseIcon,
+  enhanceSigilButtons,
+  mountFilamentSlider,
+  mountOrbitalDial,
+  mountPrismSelector
+} from './ui/dream-controls.js';
+import {
+  INSTRUMENT_PALETTES,
+  KineticStageFX,
+  drawAstrolabeRadar,
+  drawCausticXyPad
+} from './ui/kinetic-stage-fx.js';
 
 const SUITE_SLUG = 'sayr-dream-suite';
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sayr-sync-v1') : null;
@@ -90,6 +103,7 @@ const btnXyRec = document.getElementById('btn-xy-rec');
 const btnXyClear = document.getElementById('btn-xy-clear');
 
 const radarCanvas = document.getElementById('radar-3d-canvas');
+const elOrbitalAzHost = document.getElementById('orbital-azimuth-host');
 const rng3dElev = document.getElementById('rng-3d-elev');
 const val3dElev = document.getElementById('val-3d-elev');
 const rng3dOrbit = document.getElementById('rng-3d-orbit');
@@ -117,13 +131,14 @@ const state = {
   primaryApp: 'tape',
   secondaryApp: 'kinetix',
   layout: 'single',
-  theme: 'damascus_oud',
+  theme: 'abyssal_dichroic',
   lang: 'pt',
   macroX: 0.5,
   macroY: 0.5,
   macroCurve: 'linear',
   rackOpen: false,
   rackTab: 'xy',
+  xyTrail: [],
   binaural: {
     enabled: false,
     azimuthDeg: 0,
@@ -145,6 +160,31 @@ function pulseTabLed(sourceSlug) {
   led._timer = setTimeout(() => led.classList.remove('is-live'), 220);
 }
 
+// ── Controles Cinéticos Autorais (Fase D2) ──
+const bpmFilament = mountFilamentSlider(rngClockBpm, { ticks: 9, width: 92, compact: true });
+const elevFilament = mountFilamentSlider(rng3dElev, { ticks: 9, width: 155 });
+const orbitFilament = mountFilamentSlider(rng3dOrbit, { ticks: 9, width: 155 });
+const curvePrism = mountPrismSelector(selMacroCurve, {
+  shortLabels: { linear: 'Linear', exp: 'Exp', log: 'Log', scurve: 'S-Curve' }
+});
+
+attachEclipseIcon(btnClockToggle);
+attachEclipseIcon(btnMasterLimiter);
+attachEclipseIcon(btn3dGlobal);
+attachEclipseIcon(btnXyRec);
+
+const orbitalAzimuthDial = mountOrbitalDial(elOrbitalAzHost, {
+  label: 'Azimute',
+  min: 0,
+  max: 360,
+  value: state.binaural.azimuthDeg,
+  unit: '°',
+  onChange: (deg) => {
+    state.binaural.azimuthDeg = deg;
+    broadcastBinaural();
+  }
+});
+
 // ── Cockpit Rack Inferior Retrátil ──
 function setRackOpen(open, tabName = null) {
   state.rackOpen = Boolean(open);
@@ -156,6 +196,7 @@ function setRackOpen(open, tabName = null) {
   }
   for (const t of rackTabs) t.classList.toggle('is-active', t.dataset.rackTab === state.rackTab);
   for (const p of rackPanels) p.hidden = p.dataset.rackPanel !== state.rackTab;
+  if (state.rackOpen && state.rackTab === 'xy') curvePrism?.sync();
 }
 
 btnRackToggle?.addEventListener('click', () => setRackOpen(!state.rackOpen));
@@ -164,7 +205,7 @@ for (const tab of rackTabs) {
   tab.addEventListener('click', () => setRackOpen(true, tab.dataset.rackTab));
 }
 
-// ── 16 Temas Canônicos Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR) ──
+// ── Temas (4 Assinatura Dream + 16 Canônicos Labs) & 6 Idiomas ──
 function initThemeAndLang() {
   if (selTheme) {
     selTheme.replaceChildren();
@@ -194,12 +235,30 @@ function initThemeAndLang() {
   }
 }
 
+function setBtnLabelPreservingEclipse(btn, text) {
+  if (!btn) return;
+  const icon = btn.querySelector('.eclipse-svg');
+  if (icon) {
+    btn.replaceChildren(icon, document.createTextNode(text));
+  } else {
+    btn.textContent = text;
+  }
+}
+
 function applyTheme(themeId, broadcast = true) {
   state.theme = themeId;
   document.documentElement.dataset.theme = themeId;
   try { localStorage.setItem('sayr-dream-suite:theme', themeId); } catch { /* ignore */ }
+  const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
   if (broadcast) {
-    syncChannel?.postMessage({ source: SUITE_SLUG, type: 'theme-sync', theme: themeId });
+    syncChannel?.postMessage({
+      source: SUITE_SLUG,
+      type: 'theme-sync',
+      theme: themeId,
+      observatoryMode: true,
+      accentHex: pal.hex,
+      sayrThread: '#dfb86c'
+    });
     setStatus(`Tema: ${themeId}`);
   }
 }
@@ -211,7 +270,7 @@ function applyLang(langCode) {
   document.documentElement.dir = pack.dir;
   try { localStorage.setItem('sayr-dream-suite:lang', langCode); } catch { /* ignore */ }
   if (elStatus) elStatus.textContent = pack.statusReady;
-  if (btnClockToggle) btnClockToggle.textContent = clock.playing ? pack.clockStop : pack.clockPlay;
+  setBtnLabelPreservingEclipse(btnClockToggle, clock.playing ? pack.clockStop : pack.clockPlay);
   if (btnClockTap) btnClockTap.textContent = pack.tap;
   if (btnDrawerXy) btnDrawerXy.textContent = pack.xyMacro;
   if (btnDrawer3d) btnDrawer3d.textContent = pack.radar3d;
@@ -225,10 +284,13 @@ function applyLang(langCode) {
   if (hintVault) hintVault.textContent = pack.vaultHint;
 }
 
-// ── Layout & App Tabs ──
+// ── Layout & App Tabs (com assinatura espectral por instrumento) ──
 function applyLayout() {
   elStage.classList.remove('layout-single', 'layout-split', 'layout-quad');
   elStage.classList.add(`layout-${state.layout}`);
+  document.body.dataset.activeApp = state.primaryApp;
+  const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
+  spectrumRenderer.setAccent(pal.rgb, pal.hex);
   for (const b of layoutButtons) b.classList.toggle('is-active', b.dataset.layout === state.layout);
   for (const p of panes) {
     p.classList.toggle('is-primary', p.dataset.pane === state.primaryApp);
@@ -263,13 +325,17 @@ for (const btn of focusBtns) {
   });
 }
 
-// ── Audio Master Bus (AudioWorklet Limiter + LUFS) + WebGL2 Spectrum + Master Clock ──
+// ── Audio Master Bus + Kinetic Stage FX (60fps) + WebGL2 Spectrum + Master Clock ──
 const sessionRecorder = new SuiteSessionRecorder();
 const nativeBridge = new NativeDawBridge();
 const wasmBridge = new DreamWasmBridge();
+const stageFx = new KineticStageFX();
+
 const masterBus = new SuiteAudioMasterBus({
   onMeter: (m) => {
     if (elMasterLufs) elMasterLufs.textContent = `${m.lufs.toFixed(1)} LUFS`;
+    stageFx.ingestMeter(m);
+    if (btnMasterLimiter) btnMasterLimiter.classList.toggle('is-limiting', Boolean(m.limiterActive));
   }
 });
 const spectrumRenderer = new MasterSpectrumRenderer(elMasterSpecCanvas);
@@ -288,6 +354,7 @@ const clock = new WorkletClockBridge(100, (tick) => {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'clock', ...tick });
   if (tick.playing && tick.isQuarter) {
     masterBus.pulseActivity(0.55);
+    stageFx.pulseBeat(1);
     if (elClockLed) {
       elClockLed.classList.add('is-beat');
       setTimeout(() => elClockLed.classList.remove('is-beat'), 110);
@@ -299,7 +366,7 @@ btnClockToggle?.addEventListener('click', async () => {
   await masterBus.init();
   const playing = await clock.toggle();
   const pack = getLangPack(state.lang);
-  btnClockToggle.textContent = playing ? pack.clockStop : pack.clockPlay;
+  setBtnLabelPreservingEclipse(btnClockToggle, playing ? pack.clockStop : pack.clockPlay);
   btnClockToggle.classList.toggle('is-active', playing);
   setStatus(playing ? `Clock ${clock.mode === 'worklet' ? 'AudioWorklet' : 'Mestre'} ${clock.bpm} BPM` : 'Clock Mestre pausado');
 });
@@ -313,12 +380,13 @@ rngClockBpm?.addEventListener('input', () => {
 btnClockTap?.addEventListener('click', () => {
   const bpm = clock.tap();
   rngClockBpm.value = String(bpm);
+  bpmFilament?.sync();
   valClockBpm.textContent = `${bpm} BPM`;
   sessionRecorder.recordEvent('clock', { bpm });
   setStatus(`Tap Tempo: ${bpm} BPM`);
 });
 
-// ── XY Macro-Grid + Curva de Resposta + Gesture Loop Recorder ──
+// ── XY Macro-Grid "Lente de Cáustica" + Curva + Gesture Loop Recorder ──
 const gestureRecorder = new GestureLoopRecorder();
 const xyCtx = xyCanvas?.getContext('2d');
 let xyDragging = false;
@@ -332,6 +400,8 @@ selMacroCurve?.addEventListener('change', () => {
 function broadcastMacro(x, y) {
   state.macroX = Math.max(0, Math.min(1, x));
   state.macroY = Math.max(0, Math.min(1, y));
+  state.xyTrail.push({ x: state.macroX, y: state.macroY });
+  if (state.xyTrail.length > 14) state.xyTrail.shift();
   const sx = shapeMacroCurve(state.macroX, state.macroCurve);
   const sy = shapeMacroCurve(state.macroY, state.macroCurve);
   if (valMacroX) valMacroX.textContent = `X: ${Math.round(sx * 100)}%`;
@@ -340,54 +410,6 @@ function broadcastMacro(x, y) {
   sessionRecorder.recordEvent('macro', { x: state.macroX, y: state.macroY });
   masterBus.pulseActivity(0.35 + (sx + sy) * 0.25);
   if (nativeBridge.host.osc || nativeBridge.host.auv3) nativeBridge.sendOsc('/sayr/macro/xy', [sx, sy]);
-}
-
-function drawXyPad() {
-  if (!xyCtx || !xyCanvas) return;
-  const w = xyCanvas.width;
-  const h = xyCanvas.height;
-  xyCtx.clearRect(0, 0, w, h);
-
-  xyCtx.strokeStyle = 'rgba(223, 184, 108, 0.16)';
-  xyCtx.lineWidth = 1;
-  for (let i = 1; i < 4; i++) {
-    xyCtx.beginPath();
-    xyCtx.moveTo((w * i) / 4, 0);
-    xyCtx.lineTo((w * i) / 4, h);
-    xyCtx.stroke();
-    xyCtx.beginPath();
-    xyCtx.moveTo(0, (h * i) / 4);
-    xyCtx.lineTo(w, (h * i) / 4);
-    xyCtx.stroke();
-  }
-
-  if (gestureRecorder.points.length > 1) {
-    xyCtx.strokeStyle = gestureRecorder.recording ? '#ff5d73' : 'rgba(59, 228, 208, 0.7)';
-    xyCtx.lineWidth = 2;
-    xyCtx.beginPath();
-    gestureRecorder.points.forEach((pt, idx) => {
-      const px = pt.x * w;
-      const py = (1 - pt.y) * h;
-      if (idx === 0) xyCtx.moveTo(px, py);
-      else xyCtx.lineTo(px, py);
-    });
-    xyCtx.stroke();
-  }
-
-  const cx = state.macroX * w;
-  const cy = (1 - state.macroY) * h;
-  const grad = xyCtx.createRadialGradient(cx, cy, 2, cx, cy, 22);
-  grad.addColorStop(0, 'rgba(223, 184, 108, 0.95)');
-  grad.addColorStop(1, 'rgba(223, 184, 108, 0)');
-  xyCtx.fillStyle = grad;
-  xyCtx.beginPath();
-  xyCtx.arc(cx, cy, 22, 0, Math.PI * 2);
-  xyCtx.fill();
-
-  xyCtx.fillStyle = '#fff6e0';
-  xyCtx.beginPath();
-  xyCtx.arc(cx, cy, 5, 0, Math.PI * 2);
-  xyCtx.fill();
 }
 
 function handleXyPointer(ev) {
@@ -409,12 +431,12 @@ xyCanvas?.addEventListener('pointerup', () => { xyDragging = false; });
 btnXyRec?.addEventListener('click', () => {
   if (!gestureRecorder.recording) {
     gestureRecorder.startRecording();
-    btnXyRec.textContent = '■ Loopar Gesto';
+    setBtnLabelPreservingEclipse(btnXyRec, '■ Loopar Gesto');
     btnXyRec.classList.add('is-recording');
     setStatus('Gravando gesto XY… arraste no pad');
   } else {
     const ok = gestureRecorder.stopRecording();
-    btnXyRec.textContent = '● Gravar Gesto';
+    setBtnLabelPreservingEclipse(btnXyRec, '● Gravar Gesto');
     btnXyRec.classList.remove('is-recording');
     setStatus(ok ? 'Gesto XY em loop automático' : 'Gesto curto demais');
   }
@@ -422,56 +444,18 @@ btnXyRec?.addEventListener('click', () => {
 
 btnXyClear?.addEventListener('click', () => {
   gestureRecorder.clear();
-  btnXyRec.textContent = '● Gravar Gesto';
+  state.xyTrail = [];
+  setBtnLabelPreservingEclipse(btnXyRec, '● Gravar Gesto');
   btnXyRec.classList.remove('is-recording');
   setStatus('Loop de gesto XY limpo');
 });
 
-// ── Binaural 3D HRTF Radar ──
+// ── Binaural 3D HRTF "Astrolábio Espectral" ──
 const radarCtx = radarCanvas?.getContext('2d');
 let radarDragging = false;
 
 function broadcastBinaural() {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'binaural', ...state.binaural });
-}
-
-function drawRadar() {
-  if (!radarCtx || !radarCanvas) return;
-  const w = radarCanvas.width;
-  const h = radarCanvas.height;
-  const cx = w / 2;
-  const cy = h / 2;
-  const maxR = Math.min(cx, cy) - 10;
-  radarCtx.clearRect(0, 0, w, h);
-
-  radarCtx.strokeStyle = 'rgba(59, 228, 208, 0.2)';
-  radarCtx.lineWidth = 1;
-  for (let i = 1; i <= 3; i++) {
-    radarCtx.beginPath();
-    radarCtx.arc(cx, cy, (maxR * i) / 3, 0, Math.PI * 2);
-    radarCtx.stroke();
-  }
-
-  radarCtx.fillStyle = 'rgba(223, 184, 108, 0.35)';
-  radarCtx.beginPath();
-  radarCtx.arc(cx, cy, 7, 0, Math.PI * 2);
-  radarCtx.fill();
-
-  const rad = (state.binaural.azimuthDeg * Math.PI) / 180;
-  const normR = Math.max(0.12, Math.min(1, (state.binaural.distance - 0.6) / 4.4));
-  const sx = cx + Math.sin(rad) * normR * maxR;
-  const sy = cy - Math.cos(rad) * normR * maxR;
-
-  radarCtx.strokeStyle = 'rgba(223, 184, 108, 0.5)';
-  radarCtx.beginPath();
-  radarCtx.moveTo(cx, cy);
-  radarCtx.lineTo(sx, sy);
-  radarCtx.stroke();
-
-  radarCtx.fillStyle = state.binaural.enabled ? '#3be4d0' : '#dfb86c';
-  radarCtx.beginPath();
-  radarCtx.arc(sx, sy, 6, 0, Math.PI * 2);
-  radarCtx.fill();
 }
 
 function handleRadarPointer(ev) {
@@ -481,6 +465,7 @@ function handleRadarPointer(ev) {
   const { azimuthDeg, distance } = radarPointToSpatial(nx, ny);
   state.binaural.azimuthDeg = azimuthDeg;
   state.binaural.distance = distance;
+  orbitalAzimuthDial?.setValue((azimuthDeg + 360) % 360);
   broadcastBinaural();
 }
 
@@ -508,7 +493,7 @@ function setBinauralEnabled(flag) {
   state.binaural.enabled = Boolean(flag);
   if (btn3dGlobal) {
     btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
-    btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
+    setBtnLabelPreservingEclipse(btn3dGlobal, state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global');
   }
   broadcastBinaural();
   setStatus(state.binaural.enabled ? 'Binaural 3D HRTF global ativo' : 'Binaural 3D global desativado');
@@ -516,10 +501,11 @@ function setBinauralEnabled(flag) {
 
 btn3dGlobal?.addEventListener('click', () => setBinauralEnabled(!state.binaural.enabled));
 
-// ── Patchbay Visual Interativo (SVG) ──
+// ── Patchbay Visual "Constelação de Plasma" (SVG) ──
 const patchbayModel = new SuitePatchbayModel();
-mountVisualPatchbay(elPatchbayHost, patchbayModel, {
+const patchbayApi = mountVisualPatchbay(elPatchbayHost, patchbayModel, {
   onChange: (routes) => {
+    enhanceSigilButtons(elPatchbayHost);
     syncChannel?.postMessage({ source: SUITE_SLUG, type: 'patchbay-route', routes });
     setStatus(`Patchbay: ${routes.length} conexões ativas`);
   }
@@ -532,14 +518,18 @@ function fireCue(cue) {
   if (!cue) return;
   clock.setBpm(cue.bpm);
   if (rngClockBpm) rngClockBpm.value = String(cue.bpm);
+  bpmFilament?.sync();
   if (valClockBpm) valClockBpm.textContent = `${cue.bpm} BPM`;
   broadcastMacro(cue.macroX, cue.macroY);
   if (cue.binaural) {
     Object.assign(state.binaural, cue.binaural);
     if (rng3dElev) rng3dElev.value = String(state.binaural.elevationDeg);
+    elevFilament?.sync();
     if (val3dElev) val3dElev.textContent = `${state.binaural.elevationDeg}°`;
     if (rng3dOrbit) rng3dOrbit.value = String(state.binaural.autoOrbitHz);
+    orbitFilament?.sync();
     if (val3dOrbit) val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
+    orbitalAzimuthDial?.setValue((state.binaural.azimuthDeg + 360) % 360);
     setBinauralEnabled(state.binaural.enabled);
   }
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'setlist-recall', cueId: cue.id, targets: cue.targets });
@@ -563,6 +553,7 @@ function renderSetlist() {
     btn.addEventListener('click', () => fireCue(setlist.select(idx)));
     elSetlist.appendChild(btn);
   });
+  enhanceSigilButtons(elSetlist);
 }
 
 btnStagePrev?.addEventListener('click', () => fireCue(setlist.step(-1)));
@@ -602,6 +593,7 @@ function applySuitePack(pack) {
     if (typeof pack.studio.bpm === 'number') {
       clock.setBpm(pack.studio.bpm);
       if (rngClockBpm) rngClockBpm.value = String(clock.bpm);
+      bpmFilament?.sync();
       if (valClockBpm) valClockBpm.textContent = `${clock.bpm} BPM`;
     }
     if (typeof pack.studio.macroX === 'number' && typeof pack.studio.macroY === 'number') {
@@ -700,10 +692,10 @@ function renderDiagnostics() {
   const caps = [
     ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
     ['Plano Gráfico', spectrumRenderer.backend === 'webgl2' ? 'WebGL2 Shader 60fps' : 'Canvas 2D Fallback'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v8' : 'Indisponível'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v9' : 'Indisponível'],
+    ['Identidade UI', 'Observatório Cinético v3.4 (20 temas)'],
     ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
-    ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`],
-    ['Web MIDI / BLE', `${typeof navigator.requestMIDIAccess === 'function' ? 'MIDI' : '—'} · ${navigator.bluetooth ? 'BLE' : '—'}`]
+    ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`]
   ];
   for (const [k, v] of caps) {
     const card = document.createElement('div');
@@ -785,6 +777,8 @@ const btnSessionReplay = document.getElementById('btn-session-replay');
 const btnSessionExport = document.getElementById('btn-session-export');
 const inpSessionImport = document.getElementById('inp-session-import');
 
+attachEclipseIcon(btnSessionRec);
+
 let activeScale = SCALA_PRESETS['24-tet'];
 let activeKbm = null;
 
@@ -822,7 +816,15 @@ applyScalaTuning(activeScale, activeKbm, { silent: true });
 for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
   iframe.addEventListener('load', () => {
     applyScalaTuning(activeScale, activeKbm, { silent: true });
-    syncChannel?.postMessage({ source: SUITE_SLUG, type: 'theme-sync', theme: state.theme });
+    const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
+    syncChannel?.postMessage({
+      source: SUITE_SLUG,
+      type: 'theme-sync',
+      theme: state.theme,
+      observatoryMode: true,
+      accentHex: pal.hex,
+      sayrThread: '#dfb86c'
+    });
   });
 }
 
@@ -874,12 +876,12 @@ btnBleMidi?.addEventListener('click', async () => {
 btnSessionRec?.addEventListener('click', () => {
   if (!sessionRecorder.recording) {
     sessionRecorder.startRecording();
-    btnSessionRec.textContent = '■ Parar Timeline';
+    setBtnLabelPreservingEclipse(btnSessionRec, '■ Parar Timeline');
     btnSessionRec.classList.add('is-recording');
     setStatus('Gravando timeline da sessão…');
   } else {
     const count = sessionRecorder.stopRecording();
-    btnSessionRec.textContent = '⏺ Gravar Timeline';
+    setBtnLabelPreservingEclipse(btnSessionRec, '⏺ Gravar Timeline');
     btnSessionRec.classList.remove('is-recording');
     setStatus(`Timeline gravada (${count} eventos)`);
   }
@@ -898,6 +900,7 @@ btnSessionReplay?.addEventListener('click', () => {
     } else if (ev.type === 'clock' && typeof ev.payload?.bpm === 'number') {
       const bpm = clock.setBpm(ev.payload.bpm);
       if (rngClockBpm) rngClockBpm.value = String(bpm);
+      bpmFilament?.sync();
       if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
     } else if (ev.type === 'tuning' && ev.payload?.name) {
       const matched = Object.values(SCALA_PRESETS).find((sc) => sc.name === ev.payload.name);
@@ -949,14 +952,18 @@ function applyOnboardingProfile(profile) {
   applyLayout();
   const bpm = clock.setBpm(cfg.bpm);
   if (rngClockBpm) rngClockBpm.value = String(bpm);
+  bpmFilament?.sync();
   if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
   broadcastMacro(cfg.macroX, cfg.macroY);
   if (cfg.binaural) {
     Object.assign(state.binaural, cfg.binaural);
     if (rng3dElev) rng3dElev.value = String(state.binaural.elevationDeg);
+    elevFilament?.sync();
     if (val3dElev) val3dElev.textContent = `${state.binaural.elevationDeg}°`;
     if (rng3dOrbit) rng3dOrbit.value = String(state.binaural.autoOrbitHz);
+    orbitFilament?.sync();
     if (val3dOrbit) val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
+    orbitalAzimuthDial?.setValue((state.binaural.azimuthDeg + 360) % 360);
     setBinauralEnabled(state.binaural.enabled);
   }
   if (cfg.scalaPreset && SCALA_PRESETS[cfg.scalaPreset]) {
@@ -980,9 +987,9 @@ const paletteCommands = [
   { title: 'Layout 2×2 (Matriz)', subtitle: 'Todos os 4 motores simultâneos', category: 'Layout', shortcut: 'layout 4', keywords: 'quad matriz 2x2', run: () => { state.layout = 'quad'; applyLayout(); } },
   { title: 'Alternar Clock Mestre', subtitle: 'Inicia ou pausa o pulso sincronizado', category: 'Clock', shortcut: 'bpm 120', keywords: 'play stop bpm clock', run: () => btnClockToggle?.click() },
   { title: 'Alternar Cockpit Rack', subtitle: 'Abre ou recolhe o rack inferior', category: 'Rack', shortcut: '`', keywords: 'rack painel cockpit', run: () => setRackOpen(!state.rackOpen) },
-  { title: 'Rack: XY Macro & Gestos', subtitle: 'Modulação simultânea e curva de resposta', category: 'Rack', shortcut: 'rack xy', keywords: 'xy macro gesto curva', run: () => setRackOpen(true, 'xy') },
-  { title: 'Rack: Radar 3D HRTF', subtitle: 'Espacialização binaural global', category: 'Rack', shortcut: 'rack 3d', keywords: '3d radar binaural hrtf', run: () => setRackOpen(true, '3d') },
-  { title: 'Rack: Patchbay Visual SVG', subtitle: 'Cabos interativos entre módulos', category: 'Rack', shortcut: 'rack patch', keywords: 'patchbay cabos roteamento', run: () => setRackOpen(true, 'patch') },
+  { title: 'Rack: XY Macro & Gestos', subtitle: 'Lente de Cáustica e curva de resposta', category: 'Rack', shortcut: 'rack xy', keywords: 'xy macro gesto curva', run: () => setRackOpen(true, 'xy') },
+  { title: 'Rack: Radar 3D HRTF', subtitle: 'Astrolábio Espectral e Dial Moiré', category: 'Rack', shortcut: 'rack 3d', keywords: '3d radar binaural hrtf', run: () => setRackOpen(true, '3d') },
+  { title: 'Rack: Patchbay Visual SVG', subtitle: 'Constelação de Plasma entre módulos', category: 'Rack', shortcut: 'rack patch', keywords: 'patchbay cabos roteamento', run: () => setRackOpen(true, 'patch') },
   { title: 'Rack: Modo Palco', subtitle: 'Setlist de cenas ao vivo', category: 'Rack', shortcut: 'Shift+→', keywords: 'palco setlist live', run: () => setRackOpen(true, 'stage') },
   { title: 'Rack: Cofre & Timeline', subtitle: '.sayrpack/v3 e .sayrsession.json', category: 'Rack', shortcut: 'rack vault', keywords: 'cofre vault sayrpack timeline', run: () => setRackOpen(true, 'vault') },
   { title: 'Rack: Hub, Scala & WASM', subtitle: 'Afinação .scl/.kbm, BLE MIDI e telemetria', category: 'Rack', shortcut: 'rack hub', keywords: 'diagnostico scala ble midi wasm', run: () => setRackOpen(true, 'hub') },
@@ -998,7 +1005,7 @@ const paletteCommands = [
   })),
   ...DREAM_THEMES.map((t) => ({
     title: `Tema: ${t.label}`,
-    subtitle: 'Sincroniza paleta Atelier na suíte e nos 4 apps',
+    subtitle: 'Observatório Dream ou paleta canônica Labs',
     category: 'Tema',
     keywords: `tema theme ${t.id} ${t.label}`,
     run: () => {
@@ -1014,6 +1021,7 @@ const cmdPalette = mountCommandPalette({
     if (cmd.kind === 'bpm') {
       const bpm = clock.setBpm(cmd.value);
       if (rngClockBpm) rngClockBpm.value = String(bpm);
+      bpmFilament?.sync();
       if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
       setStatus(`Clock → ${bpm} BPM`);
     } else if (cmd.kind === 'cue') {
@@ -1037,15 +1045,36 @@ const btnCmdPalette = document.getElementById('btn-cmd-palette');
 btnCmdPalette?.addEventListener('click', () => cmdPalette.open());
 
 function animLoop(now) {
+  const nowSec = now / 1000;
+  const fx = stageFx.step(nowSec);
   if (gestureRecorder.looping) {
     const pt = gestureRecorder.sampleAt(now);
     if (pt) broadcastMacro(pt.x, pt.y);
   }
   if (state.rackOpen) {
-    if (state.rackTab === 'xy') drawXyPad();
-    else if (state.rackTab === '3d') drawRadar();
-    const bins = masterBus.sampleSpectrum(now / 1000);
-    spectrumRenderer.draw(bins, now / 1000);
+    const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
+    if (state.rackTab === 'xy') {
+      drawCausticXyPad(xyCtx, xyCanvas, {
+        macroX: state.macroX,
+        macroY: state.macroY,
+        trail: state.xyTrail,
+        gesturePoints: gestureRecorder.points,
+        recording: gestureRecorder.recording,
+        accentHex: pal.hex,
+        nowSec,
+        energy: fx.energy,
+        reducedMotion: stageFx.reducedMotion
+      });
+    } else if (state.rackTab === '3d') {
+      drawAstrolabeRadar(radarCtx, radarCanvas, state.binaural, nowSec, {
+        energy: fx.energy,
+        reducedMotion: stageFx.reducedMotion
+      });
+    } else if (state.rackTab === 'patch') {
+      patchbayApi.tickParticles(nowSec, fx.energy, stageFx.reducedMotion);
+    }
+    const bins = masterBus.sampleSpectrum(nowSec);
+    spectrumRenderer.draw(bins, nowSec, fx.energy);
   }
   requestAnimationFrame(animLoop);
 }
@@ -1055,7 +1084,8 @@ applyLayout();
 renderSetlist();
 renderVault();
 renderDiagnostics();
+enhanceSigilButtons(document);
 wasmBridge.init().then(() => renderDiagnostics());
 requestAnimationFrame(animLoop);
 
-console.info(`[${SUITE_SLUG}] v3.0.0 pronta (Cockpit Rack, Command Deck ⌘K v2 Paramétrico, Patchbay Visual SVG, Audio Master Bus LUFS/Limiter, Espectro WebGL2 + Scala).`);
+console.info(`[${SUITE_SLUG}] v3.4.0 pronta (Observatório Óptico-Cinético: 4 Temas Dream + 16 Labs, 5 Controles SVG Cinéticos, Telemetria 60fps, Constelação de Plasma e WebGL2 Dicroico).`);
