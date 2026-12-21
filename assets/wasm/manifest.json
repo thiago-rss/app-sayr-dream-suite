@@ -1,6 +1,17 @@
 {
-  "abi": "sayr-dream-dsp/v1",
-  "wasmBuilt": false,
+  "schema": "sayr-wasm-manifest/v1",
+  "wasmBuilt": true,
   "binary": "./assets/wasm/sayr-dream-dsp.wasm",
-  "fallback": "AudioWorklet JS (Zero-Build)"
+  "bytes": 173,
+  "sha256": "1baec03c7a9451293c0d93cd798902d9f1c98a36efbd429642f5db83fe047230",
+  "abiVersion": 1,
+  "exports": [
+    "abi_version",
+    "peak_limit",
+    "soft_clip",
+    "one_pole_lp",
+    "mix_gain"
+  ],
+  "fallback": "AudioWorklet JS (Zero-Build)",
+  "note": "Binário WebAssembly 1.0 MVP DSP gerado deterministicamente por scripts/build-wasm-dsp.mjs."
 }

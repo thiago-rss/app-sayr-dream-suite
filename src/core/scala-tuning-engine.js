@@ -1,7 +1,11 @@
 /**
  * scala-tuning-engine.js — Parser e motor microtonal Scala (.scl / .kbm)
- * com presets 12/19/24/31/53-TET, Just Intonation e Maqam (Hijaz, Bayati).
+ * com presets 12/19/24/31/53-TET, Just Intonation, Maqam (Hijaz, Bayati)
+ * e interoperabilidade bidirecional shared-scala.json (Sayr Studio macOS / AUv3 Shared Vault).
  */
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_SHARED_SCALA_BYTES = 524288;
 
 export const SCALA_PRESETS = {
   '24-tet': {
@@ -125,4 +129,63 @@ export function exportScalaScl(scale) {
   ];
   const body = scale.cents.map((c) => ` ${Number(c).toFixed(4)}`);
   return [...header, ...body, ''].join('\n');
+}
+
+function makeSharedScalaId(name) {
+  const slug = String(name || 'scale').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scale';
+  return `sayr-dream-${slug}`;
+}
+
+/**
+ * Exporta um ou mais objetos de escala no formato SayrSharedScalaEntry[]
+ * compatível com sayr-studio-macos (group.labs.sayraudio.studio.shared/SayrSharedVault/shared-scala.json).
+ */
+export function exportSharedScalaJson(scalesInput) {
+  const list = Array.isArray(scalesInput) ? scalesInput : [scalesInput];
+  const nowIso = new Date().toISOString();
+  const entries = list
+    .filter((s) => s && Array.isArray(s.cents) && s.cents.length > 0)
+    .map((s) => ({
+      id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : makeSharedScalaId(s.name),
+      name: String(s.name || 'Sayr Dream Scale').slice(0, 80),
+      sclText: exportScalaScl(s),
+      updatedAt: s.updatedAt || nowIso
+    }));
+  return JSON.stringify(entries, null, 2);
+}
+
+/**
+ * Importa e valida shared-scala.json (Sayr Studio macOS / AUv3 Shared Vault).
+ * Retorna entradas sanitizadas contendo { id, name, sclText, updatedAt, scale }.
+ */
+export function parseSharedScalaJson(rawText) {
+  const text = String(rawText || '');
+  const byteLength = typeof TextEncoder !== 'undefined'
+    ? new TextEncoder().encode(text).length
+    : text.length;
+  if (byteLength > MAX_SHARED_SCALA_BYTES) {
+    throw new Error('Arquivo shared-scala.json excede 512 KB');
+  }
+  const raw = JSON.parse(text, (key, val) => (FORBIDDEN_KEYS.has(key) ? undefined : val));
+  const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.entries) ? raw.entries : null);
+  if (!list || list.length === 0) {
+    throw new Error('Formato shared-scala.json inválido (esperado array de escalas)');
+  }
+  const results = [];
+  for (const item of list.slice(0, 64)) {
+    if (!item || typeof item !== 'object' || typeof item.sclText !== 'string') continue;
+    const scale = parseScalaScl(item.sclText);
+    const name = String(item.name || scale.name || 'Shared Scala').slice(0, 80);
+    results.push({
+      id: String(item.id || makeSharedScalaId(name)).slice(0, 80),
+      name,
+      sclText: item.sclText,
+      updatedAt: item.updatedAt ?? new Date().toISOString(),
+      scale: { ...scale, name }
+    });
+  }
+  if (results.length === 0) {
+    throw new Error('Nenhuma escala .scl válida encontrada em shared-scala.json');
+  }
+  return results;
 }

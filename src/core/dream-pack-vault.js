@@ -1,10 +1,35 @@
 /**
  * dream-pack-vault.js — Cofre persistente .sayrpack/v3 da Sayr Dream Suite
- * com sanitização estrita anti-prototype-pollution (paridade com Sayr Audio Labs).
+ * 100% interoperável com sayr-audio-labs (sayrpack.schema.json) e sayr-studio-macos,
+ * com guarda de 512 KB e sanitização estrita anti-prototype-pollution.
  */
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const STORAGE_KEY = 'sayr-dream-suite:vault:v1';
+export const MAX_SAYRPACK_BYTES = 524288;
+
+export const SUPPORTED_SAYRPACK_SCHEMAS = new Set([
+  'sayrpack/v1',
+  'sayrpack/v2',
+  'sayrpack/v3',
+  'sayrpack/1.0',
+  'sayrpack/2.0',
+  'oudpack/v1',
+  '1.0'
+]);
+
+const LABS_STUDIOS = new Set(['oud', 'melograph', 'fretlab', 'basslab', 'microlab', 'iqa']);
+
+const MAQAM_TO_SCALA_PRESET = {
+  hijaz: 'hijaz-just',
+  bayati: 'bayati-24',
+  rast: '24-tet',
+  saba: '24-tet',
+  nahawand: '12-tet',
+  kurd: '12-tet',
+  sikah: '24-tet',
+  ajam: '12-tet'
+};
 
 export function sanitizeUntrustedJson(value, depth = 0) {
   if (depth > 12) return null;
@@ -20,33 +45,138 @@ export function sanitizeUntrustedJson(value, depth = 0) {
   return Object.assign({}, clean);
 }
 
-export function buildSuiteSayrPack({ name, bpm, macroX, macroY, binaural, setlist, theme, lang, scalaPreset }) {
+export function buildSuiteSayrPack({
+  name,
+  bpm,
+  macroX,
+  macroY,
+  binaural,
+  setlist,
+  theme,
+  lang,
+  scalaPreset,
+  scalaScl
+}) {
+  const safeBpm = Math.max(40, Math.min(220, Number(bpm) || 100));
+  const safePreset = String(scalaPreset || '24-tet');
   return {
     schema: 'sayrpack/v3',
+    schemaVersion: 'sayrpack/2.0',
+    originPlatform: 'web',
     app: 'sayr-dream-suite',
-    version: '2.6.1',
+    version: '3.7.0',
     name: String(name || 'Dream Suite Session').slice(0, 80),
     createdAt: new Date().toISOString(),
+    bpm: safeBpm,
+    tuning: {
+      preset: safePreset,
+      sclText: typeof scalaScl === 'string' && scalaScl.trim().length > 0 ? scalaScl : null
+    },
     studio: {
-      bpm: Math.max(40, Math.min(220, Number(bpm) || 100)),
+      bpm: safeBpm,
       macroX: Number.isFinite(macroX) ? macroX : 0.5,
       macroY: Number.isFinite(macroY) ? macroY : 0.5,
       binaural: sanitizeUntrustedJson(binaural || {}),
-      theme: String(theme || 'damascus_oud'),
+      theme: String(theme || 'abyssal_dichroic'),
       lang: String(lang || 'pt'),
-      scalaPreset: String(scalaPreset || '24-tet')
+      scalaPreset: safePreset,
+      scalaScl: typeof scalaScl === 'string' && scalaScl.trim().length > 0 ? scalaScl : null
     },
     setlist: sanitizeUntrustedJson(Array.isArray(setlist) ? setlist : [])
   };
 }
 
+function normalizeLabsPack(parsed) {
+  const srcStudio = typeof parsed.studio === 'string' ? parsed.studio : null;
+  const payload = parsed.payload || parsed.state || parsed.data || {};
+  const rawBpm = Number(
+    parsed.bpm ?? parsed.tempo ?? payload.bpm ?? payload.tempo ?? parsed.iqa?.bpm
+  );
+  const bpm = Number.isFinite(rawBpm) ? Math.max(40, Math.min(220, Math.round(rawBpm))) : 100;
+
+  const rawMaqam = String(
+    parsed.maqam?.id || parsed.maqam?.name || parsed.maqam || payload.maqam || ''
+  ).toLowerCase();
+  let scalaPreset = '24-tet';
+  for (const [key, presetId] of Object.entries(MAQAM_TO_SCALA_PRESET)) {
+    if (rawMaqam.includes(key)) {
+      scalaPreset = presetId;
+      break;
+    }
+  }
+
+  const sclText = parsed.tuning?.sclText
+    || parsed.scala?.sclText
+    || parsed.sclText
+    || payload.sclText
+    || null;
+
+  const title = parsed.name
+    || parsed.title
+    || (srcStudio ? `Labs (${srcStudio})${rawMaqam ? ` · ${rawMaqam}` : ''}` : 'Sayr Audio Labs Pack');
+
+  return {
+    schema: parsed.schema || parsed.schemaVersion || 'sayrpack/v3',
+    schemaVersion: parsed.schemaVersion || 'sayrpack/2.0',
+    originPlatform: parsed.originPlatform || 'sayr-audio-labs',
+    app: parsed.app || 'sayr-audio-labs',
+    name: String(title).slice(0, 80),
+    createdAt: parsed.createdAt || new Date().toISOString(),
+    labsOrigin: {
+      studio: srcStudio || 'labs',
+      maqam: rawMaqam || null,
+      iqa: parsed.iqa || payload.iqa || null
+    },
+    studio: {
+      bpm,
+      macroX: 0.5,
+      macroY: 0.5,
+      binaural: {},
+      theme: 'abyssal_dichroic',
+      lang: parsed.lang || 'pt',
+      scalaPreset,
+      scalaScl: typeof sclText === 'string' ? sclText : null
+    },
+    setlist: Array.isArray(parsed.setlist) ? parsed.setlist : []
+  };
+}
+
 export function parseSuiteSayrPack(rawText) {
-  const parsed = sanitizeUntrustedJson(JSON.parse(rawText));
+  const text = String(rawText || '');
+  const byteLength = typeof TextEncoder !== 'undefined'
+    ? new TextEncoder().encode(text).length
+    : text.length;
+  if (byteLength > MAX_SAYRPACK_BYTES) {
+    throw new Error(`Arquivo .sayrpack excede o limite de ${MAX_SAYRPACK_BYTES} bytes`);
+  }
+  const parsed = sanitizeUntrustedJson(JSON.parse(text));
   if (!parsed || typeof parsed !== 'object') throw new Error('JSON inválido');
-  const validSchemas = new Set(['sayrpack/v3', 'sayrpack/v2', 'sayrpack/v1', '1.0']);
-  if (!validSchemas.has(parsed.schema)) throw new Error('Schema .sayrpack não suportado');
-  if (!parsed.studio && !Array.isArray(parsed.setlist)) throw new Error('Conteúdo de Suite ausente');
-  return parsed;
+  const schemaTag = parsed.schema || parsed.schemaVersion;
+  if (!SUPPORTED_SAYRPACK_SCHEMAS.has(schemaTag)) {
+    throw new Error('Schema .sayrpack não suportado');
+  }
+
+  const isDreamObjectStudio = parsed.studio && typeof parsed.studio === 'object' && !Array.isArray(parsed.studio);
+  if (isDreamObjectStudio || Array.isArray(parsed.setlist)) {
+    return parsed;
+  }
+
+  const isLabsStudio = typeof parsed.studio === 'string' && LABS_STUDIOS.has(parsed.studio);
+  const hasLabsPayload = Boolean(
+    isLabsStudio
+    || parsed.maqam
+    || parsed.iqa
+    || parsed.tuning
+    || parsed.scala
+    || parsed.sclText
+    || parsed.payload
+    || parsed.state
+  );
+  if (hasLabsPayload) {
+    return normalizeLabsPack(parsed);
+  }
+
+  throw new Error('Conteúdo de Suite ou Sayr Audio Labs ausente');
 }
 
 export class DreamPackVault {

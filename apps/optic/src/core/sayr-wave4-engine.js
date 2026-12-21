@@ -13,6 +13,8 @@ export class Binaural3DStage {
     this.wetGain = null;
     this.panner = null;
     this.output = null;
+    this.directGain = null;
+    this.busDest = null;
     this.enabled = false;
     this.azimuthDeg = 0;
     this.elevationDeg = 12;
@@ -30,6 +32,8 @@ export class Binaural3DStage {
     this.dryGain = audioCtx.createGain();
     this.wetGain = audioCtx.createGain();
     this.output = audioCtx.createGain();
+    this.directGain = audioCtx.createGain();
+    this.directGain.gain.value = 1.0;
 
     this.panner = audioCtx.createPanner();
     this.panner.panningModel = 'HRTF';
@@ -46,11 +50,40 @@ export class Binaural3DStage {
     this.panner.connect(this.wetGain);
     this.wetGain.connect(this.output);
 
-    if (destinationNode) this.output.connect(destinationNode);
+    if (destinationNode) {
+      this.output.connect(this.directGain);
+      this.directGain.connect(destinationNode);
+    }
+
+    // Same-origin Real Audio Bus: conecta o sinal PCM real ao Master Bus da Dream Suite
+    this._registerOnDreamAudioBus(audioCtx);
 
     this._applyMix();
     this._applyCoords();
     return this.output;
+  }
+
+  _registerOnDreamAudioBus(audioCtx) {
+    if (typeof window === 'undefined' || !audioCtx || typeof audioCtx.createMediaStreamDestination !== 'function') return;
+    try {
+      const parentBus = window.parent && window.parent !== window ? window.parent.__SAYR_DREAM_AUDIO_BUS__ : null;
+      if (!parentBus || typeof parentBus.registerEngineOutput !== 'function') return;
+      const slug = window.__SAYR_APP_SLUG__ || document.body?.dataset?.appSlug || 'sayr-engine';
+      this.busDest = audioCtx.createMediaStreamDestination();
+      this.output.connect(this.busDest);
+      parentBus.registerEngineOutput(slug, {
+        stream: this.busDest.stream,
+        setDirectGain: (g) => this.setDirectOutputGain(g)
+      });
+    } catch {
+      /* standalone ou cross-origin: mantém saída direta */
+    }
+  }
+
+  setDirectOutputGain(value) {
+    if (!this.ctx || !this.directGain) return;
+    const g = Math.max(0, Math.min(1, Number(value)));
+    this.directGain.gain.setTargetAtTime(Number.isFinite(g) ? g : 1.0, this.ctx.currentTime, 0.02);
   }
 
   _applyMix() {
@@ -311,6 +344,9 @@ export function mountWave4SuiteBridge({
   liveInLabel = '🎙 Live In',
   sfzLabel = '📦 SFZ/Stems'
 }) {
+  if (typeof window !== 'undefined' && appSlug) {
+    window.__SAYR_APP_SLUG__ = appSlug;
+  }
   const bar = document.querySelector('.sayr-studio-bar');
   let btnLive = null;
   let btn3d = null;

@@ -9,8 +9,10 @@ import {
   SCALA_PRESETS,
   buildFrequencyTable,
   exportScalaScl,
+  exportSharedScalaJson,
   parseScalaKbm,
-  parseScalaScl
+  parseScalaScl,
+  parseSharedScalaJson
 } from './core/scala-tuning-engine.js';
 import { BleMidiBridge } from './core/ble-midi-bridge.js';
 import { SuiteSessionRecorder } from './core/suite-session-recorder.js';
@@ -453,7 +455,8 @@ const masterBus = new SuiteAudioMasterBus({
     if (elMasterLufs) elMasterLufs.textContent = `${m.lufs.toFixed(1)} LUFS`;
     stageFx.ingestMeter(m);
     if (btnMasterLimiter) btnMasterLimiter.classList.toggle('is-limiting', Boolean(m.limiterActive));
-  }
+  },
+  onBusChange: () => renderDiagnostics()
 });
 const spectrumRenderer = new MasterSpectrumRenderer(elMasterSpecCanvas);
 if (elGlBackend) {
@@ -623,10 +626,12 @@ const patchbayModel = new SuitePatchbayModel();
 const patchbayApi = mountVisualPatchbay(elPatchbayHost, patchbayModel, {
   onChange: (routes) => {
     enhanceSigilButtons(elPatchbayHost);
+    masterBus.applyPatchbayRoutes(routes);
     syncChannel?.postMessage({ source: SUITE_SLUG, type: 'patchbay-route', routes });
     setStatus(`Patchbay: ${routes.length} conexões ativas`);
   }
 });
+masterBus.applyPatchbayRoutes(patchbayModel.snapshot());
 
 // ── Modo Palco (Setlist Manager) ──
 const setlist = new SetlistManager(DEFAULT_SETLIST);
@@ -701,7 +706,8 @@ function captureCurrentPack() {
     setlist: setlist.cues,
     theme: state.theme,
     lang: state.lang,
-    scalaPreset: selScalaPreset?.value || '24-tet'
+    scalaPreset: selScalaPreset?.value || '24-tet',
+    scalaScl: exportScalaScl(activeScale)
   });
 }
 
@@ -728,7 +734,11 @@ function applySuitePack(pack) {
       selLang.value = pack.studio.lang;
       applyLang(pack.studio.lang);
     }
-    if (pack.studio.scalaPreset && SCALA_PRESETS[pack.studio.scalaPreset]) {
+    if (typeof pack.studio.scalaScl === 'string' && pack.studio.scalaScl.trim()) {
+      try {
+        applyScalaTuning(parseScalaScl(pack.studio.scalaScl));
+      } catch { /* fallback para preset */ }
+    } else if (pack.studio.scalaPreset && SCALA_PRESETS[pack.studio.scalaPreset]) {
       if (selScalaPreset) selScalaPreset.value = pack.studio.scalaPreset;
       applyScalaTuning(SCALA_PRESETS[pack.studio.scalaPreset]);
     }
@@ -738,7 +748,8 @@ function applySuitePack(pack) {
     setlist.activeIndex = 0;
     renderSetlist();
   }
-  setStatus(`Pack carregado: ${pack.name || 'Dream Pack'}`);
+  const originTag = pack.labsOrigin?.studio ? ` [Labs: ${pack.labsOrigin.studio}]` : '';
+  setStatus(`Pack carregado: ${pack.name || 'Dream Pack'}${originTag}`);
 }
 
 function renderVault() {
@@ -806,12 +817,15 @@ inpVaultImport?.addEventListener('change', async () => {
 function renderDiagnostics() {
   if (!elDiagCaps) return;
   elDiagCaps.replaceChildren();
+  const busSt = masterBus.getBusStatus();
+  const wasmSt = wasmBridge.status();
   const caps = [
     ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
+    ['Barramento Real (PCM)', `${busSt.attachedCount}/${busSt.connectedCount} motores no Master Bus (${busSt.patchRoutes} rotas)`],
     ['Plano Gráfico', spectrumRenderer.backend === 'webgl2' ? 'WebGL2 Shader 60fps' : 'Canvas 2D Fallback'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v11' : 'Indisponível'],
-    ['Identidade UI', 'Observatório Sanitizado v3.6 (Rail 2D + Câmara)'],
-    ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v12' : 'Indisponível'],
+    ['Motor DSP WASM', wasmSt.wasmActive ? `WASM 1.0 ativo (${wasmSt.exports.length} exports)` : 'AudioWorklet JS (Fallback)'],
+    ['Interoperabilidade Labs', '.sayrpack/v3 (512 KB) + shared-scala.json (macOS/AUv3)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`]
   ];
   for (const [k, v] of caps) {
@@ -897,6 +911,8 @@ const selScalaPreset = document.getElementById('sel-scala-preset');
 const inpScalaScl = document.getElementById('inp-scala-scl');
 const inpScalaKbm = document.getElementById('inp-scala-kbm');
 const btnScalaExport = document.getElementById('btn-scala-export');
+const btnSharedScalaExport = document.getElementById('btn-shared-scala-export');
+const inpSharedScalaImport = document.getElementById('inp-shared-scala-import');
 const valScalaInfo = document.getElementById('val-scala-info');
 const btnBleMidi = document.getElementById('btn-ble-midi');
 const btnSessionRec = document.getElementById('btn-session-rec');
@@ -985,6 +1001,32 @@ btnScalaExport?.addEventListener('click', () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   setStatus('Arquivo .scl exportado');
+});
+
+btnSharedScalaExport?.addEventListener('click', () => {
+  const jsonText = exportSharedScalaJson([activeScale, SCALA_PRESETS['24-tet'], SCALA_PRESETS['hijaz-just']]);
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = 'shared-scala.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus('shared-scala.json exportado (compatível com Sayr Studio macOS / AUv3)');
+});
+
+inpSharedScalaImport?.addEventListener('change', async () => {
+  const f = inpSharedScalaImport.files?.[0];
+  if (!f) return;
+  try {
+    const entries = parseSharedScalaJson(await f.text());
+    applyScalaTuning(entries[0].scale);
+    setStatus(`shared-scala.json importado (${entries.length} escala(s) · ativa: ${entries[0].name})`);
+  } catch (err) {
+    setStatus(`Erro shared-scala.json: ${err.message}`);
+  } finally {
+    inpSharedScalaImport.value = '';
+  }
 });
 
 const bleMidi = new BleMidiBridge(
@@ -1219,4 +1261,4 @@ enhanceSigilButtons(document);
 wasmBridge.init().then(() => renderDiagnostics());
 requestAnimationFrame(animLoop);
 
-console.info(`[${SUITE_SLUG}] v3.6.0 pronta (Sanitização & Compartimentação Observatório: Rail 2D Colapsável, Topbar Enxuta, Câmara Slide-Over e Controles Estilizados).`);
+console.info(`[${SUITE_SLUG}] v3.7.0 pronta (Interoperabilidade .sayrpack/v3 + shared-scala.json, Barramento de Áudio Real Same-Origin e Motor WASM DSP Real).`);

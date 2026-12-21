@@ -19,8 +19,10 @@ import {
   SCALA_PRESETS,
   buildFrequencyTable,
   exportScalaScl,
+  exportSharedScalaJson,
   parseScalaKbm,
-  parseScalaScl
+  parseScalaScl,
+  parseSharedScalaJson
 } from '../src/core/scala-tuning-engine.js';
 import { decodeBleMidiPacket } from '../src/core/ble-midi-bridge.js';
 import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
@@ -300,4 +302,50 @@ test('v3.6.0 Sanitização & Compartimentação Observatório: Rail 2D, Câmara 
     assert.ok(css.includes('studio-bar-open'), `${app}/src/styles.css deve compartimentar sayr-studio-bar`);
     assert.ok(shell.includes('btn-studio-bar-toggle'), `${app}/src/ui/sayr-shell.js deve oferecer toggle ✦ Estúdio`);
   }
+});
+
+test('v3.7.0 Interop Labs (.sayrpack/v3 + shared-scala.json), Áudio Real Same-Origin, WASM DSP Real e ADR-002', async () => {
+  const labsPack = JSON.stringify({
+    schema: 'sayrpack/v3',
+    schemaVersion: 'sayrpack/2.0',
+    studio: 'oud',
+    bpm: 96,
+    maqam: { id: 'hijaz', name: 'Hijaz' },
+    iqa: { id: 'maqsum', bpm: 96 }
+  });
+  const parsedLabs = parseSuiteSayrPack(labsPack);
+  assert.equal(parsedLabs.studio.bpm, 96);
+  assert.equal(parsedLabs.studio.scalaPreset, 'hijaz-just');
+  assert.equal(parsedLabs.labsOrigin.studio, 'oud');
+  assert.throws(() => parseSuiteSayrPack('a'.repeat(530000)), /excede o limite/);
+
+  const sharedJson = exportSharedScalaJson([SCALA_PRESETS['hijaz-just'], SCALA_PRESETS['24-tet']]);
+  const sharedParsed = parseSharedScalaJson(sharedJson);
+  assert.equal(sharedParsed.length, 2);
+  assert.equal(sharedParsed[0].scale.cents.length, 7);
+  assert.equal(sharedParsed[1].scale.cents.length, 24);
+
+  const manifestText = fs.readFileSync(new URL('../assets/wasm/manifest.json', import.meta.url), 'utf8');
+  const wasmBytes = fs.readFileSync(new URL('../assets/wasm/sayr-dream-dsp.wasm', import.meta.url));
+  const wasm = new DreamWasmBridge();
+  const st = await wasm.init(async (url) => {
+    if (url.includes('manifest.json')) return { ok: true, json: async () => JSON.parse(manifestText) };
+    return { ok: true, arrayBuffer: async () => wasmBytes.buffer.slice(wasmBytes.byteOffset, wasmBytes.byteOffset + wasmBytes.byteLength) };
+  });
+  assert.equal(st.wasmActive, true);
+  assert.equal(wasm.abiVersion(), 1);
+  assert.ok(Math.abs(wasm.peakLimit(2.0, 0.96) - 0.96) < 1e-5);
+  assert.ok(Math.abs(wasm.softClip(1.0, 1.0) - 0.5) < 1e-5);
+  assert.ok(Math.abs(wasm.onePoleLp(1.0, 0.0, 0.25) - 0.25) < 1e-5);
+  assert.ok(Math.abs(wasm.mixGain(0.2, 0.8, 0.5) - 0.5) < 1e-5);
+
+  const bus = new SuiteAudioMasterBus();
+  assert.equal(bus.registerEngineOutput('sayr-tape', { stream: null }), true);
+  assert.equal(bus.applyPatchbayRoutes([{ from: 'tape-out', to: 'master-bus', gain: 0.75 }]), 1);
+  assert.equal(bus.getBusStatus().connectedCount, 1);
+
+  const adr = fs.readFileSync(new URL('../docs/ADR-002-NATIVE-STRATEGY.md', import.meta.url), 'utf8');
+  assert.ok(adr.includes('ADR-002'));
+  assert.ok(adr.includes('SayrTapeAUv3'));
+  assert.ok(adr.includes('group.labs.sayraudio.studio.shared'));
 });

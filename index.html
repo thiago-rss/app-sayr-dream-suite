@@ -15,12 +15,12 @@
     <!-- [L] RAIL LATERAL DO OBSERVATÓRIO (64px compacto / 192px expandido) -->
     <aside id="suite-rail" class="suite-rail" aria-label="Navegação de Motores e Ferramentas">
       <div class="rail-head">
-        <div class="suite-emblem-wrap" title="Sayr Dream Suite · Observatório v3.6">
+        <div class="suite-emblem-wrap" title="Sayr Dream Suite · Observatório v3.7">
           <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
           <span class="suite-emblem-orbit" aria-hidden="true"></span>
         </div>
         <div class="rail-brand-text">
-          <span class="suite-kicker">OBSERVATORY · v3.6</span>
+          <span class="suite-kicker">OBSERVATORY · v3.7</span>
           <span class="suite-name">Dream Suite</span>
         </div>
         <button id="btn-rail-toggle" type="button" class="rail-collapse-btn" title="Expandir / Recolher barra lateral (⌘\)" aria-label="Expandir ou recolher barra lateral">⇄</button>
@@ -225,12 +225,14 @@
         <div class="rack-panel" data-rack-panel="hub" hidden>
           <div class="rack-col-controls">
             <div class="patch-card">
-              <strong>🎼 Afinação Scala (.scl / .kbm)</strong>
+              <strong>🎼 Afinação Scala (.scl / .kbm / shared-scala.json)</strong>
               <div class="drawer-actions">
                 <select id="sel-scala-preset" class="suite-select" aria-label="Afinação Scala"></select>
                 <label class="suite-pill">Abrir .scl<input id="inp-scala-scl" type="file" accept=".scl" hidden /></label>
                 <label class="suite-pill">Abrir .kbm<input id="inp-scala-kbm" type="file" accept=".kbm" hidden /></label>
                 <button id="btn-scala-export" type="button" class="suite-pill">Exportar .scl</button>
+                <button id="btn-shared-scala-export" type="button" class="suite-pill" title="Compatível com Sayr Studio macOS / AUv3 Shared Vault">Exportar shared-scala.json</button>
+                <label class="suite-pill" title="Importar escalas do Sayr Studio macOS / AUv3">Importar shared-scala.json<input id="inp-shared-scala-import" type="file" accept=".json" hidden /></label>
               </div>
               <span id="val-scala-info">24-TET (Quartos de Tom) · A4=440Hz</span>
             </div>
