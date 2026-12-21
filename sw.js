@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'sayr-dream-suite-';
-const CACHE_NAME = 'sayr-dream-suite-v9';
+const CACHE_NAME = 'sayr-dream-suite-v10';
 const PRECACHE_URLS = [
   './',
   './index.html',

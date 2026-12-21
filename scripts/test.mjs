@@ -81,9 +81,10 @@ test('Wave 4 SFZ generator: gera definição SFZ válida pronta para DAW', () =>
   assert.ok(sfz.includes('<region>'));
 });
 
-test('Dream i18n & Observatório: 4 temas Dream + 16 temas canônicos Labs e 6 idiomas (incluindo Árabe RTL)', () => {
-  assert.equal(DREAM_THEMES.length, 20);
+test('Dream i18n & Observatório Puro: 6 temas exclusivos Dream (4 dark + 2 light) e 6 idiomas (incluindo Árabe RTL)', () => {
+  assert.equal(DREAM_THEMES.length, 6);
   assert.equal(DREAM_THEMES[0].id, 'abyssal_dichroic');
+  assert.equal(DREAM_THEMES.filter((t) => t.mode === 'light').length, 2);
   assert.equal(Object.keys(DREAM_LANGS).length, 6);
   assert.equal(getLangPack('ar').dir, 'rtl');
   assert.equal(getLangPack('pt').dir, 'ltr');
@@ -202,9 +203,10 @@ test('Command Palette (⌘K), 3 Perfis de Onboarding e DreamWasmBridge fallback'
   assert.equal(st.wasmActive, false);
 });
 
-test('v2.6.1 Hardening & UX: importSession, 16 temas canônicos, scalaPreset e Tauri loopback + build.rs', () => {
-  assert.ok(DREAM_THEMES.some((t) => t.id === 'damascus_oud'));
-  assert.ok(DREAM_THEMES.some((t) => t.id === 'bosphorus_day'));
+test('v2.6.1–v3.5.0 Hardening & Observatório Puro: importSession, 6 temas Observatório, scalaPreset e Tauri loopback + build.rs', () => {
+  assert.ok(DREAM_THEMES.some((t) => t.id === 'solar_caustic'));
+  assert.ok(DREAM_THEMES.some((t) => t.id === 'opal_mist'));
+  assert.ok(!DREAM_THEMES.some((t) => t.id === 'damascus_oud'));
 
   const pack = buildSuiteSayrPack({ name: 'Maqam', bpm: 92, scalaPreset: 'hijaz-just' });
   assert.equal(pack.studio.scalaPreset, 'hijaz-just');
@@ -269,4 +271,11 @@ test('v3.4.0 Observatório Cinético (D1–D4): paletas por instrumento, Kinetic
 
   const wave4 = fs.readFileSync(new URL('../apps/tape/src/core/sayr-wave4-engine.js', import.meta.url), 'utf8');
   assert.ok(wave4.includes('dreamObservatory'));
+
+  for (const app of ['tape', 'kinetix', 'body', 'optic']) {
+    const css = fs.readFileSync(new URL(`../apps/${app}/src/styles.css`, import.meta.url), 'utf8');
+    assert.ok(css.includes('abyssal_dichroic'), `${app}/src/styles.css deve definir temas Observatório`);
+    assert.ok(css.includes('in-dream-suite'), `${app}/src/styles.css deve suportar modo embutido`);
+    assert.ok(!css.includes('damascus_oud'), `${app}/src/styles.css não deve conter temas legados do Labs`);
+  }
 });

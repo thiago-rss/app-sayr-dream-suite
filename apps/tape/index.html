@@ -30,7 +30,7 @@
       <div class="utility-cluster">
         <button id="btn-stage-focus" type="button" class="icon-btn" title="Modo Foco (F)" aria-label="Modo Foco"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
         <button id="btn-help-modal" type="button" class="icon-btn" title="Guia Rápido (?)" aria-label="Guia Rápido"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg></button>
-        <button id="btn-appearance" type="button" class="icon-btn" title="Galeria Visual · 16 Temas (T)" aria-label="Galeria Visual"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
+        <button id="btn-appearance" type="button" class="icon-btn" title="Observatório Dream · 6 Temas (T)" aria-label="Galeria Visual"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
         <button id="btn-more-menu" type="button" class="icon-btn" title="Menu Unificado" aria-label="Menu Unificado"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg></button>
       </div>
     </header>
@@ -38,7 +38,7 @@
     <main id="controls-panel" class="dream-workspace spatial-tape">
       <!-- LEFT ORBITAL WING -->
       <aside class="tape-wing">
-        <section class="dream-pod">
+        <section class="dream-pod pod-primary">
           <div class="pod-title"><span>Órbitas (<strong id="val-orbit-count">4</strong>)</span><span class="row-wrap"><button id="btn-orbit-dec" type="button" title="Remover órbita">−</button><button id="btn-orbit-inc" type="button" title="Adicionar órbita">+</button></span></div>
           <div id="reel-tabs" class="chip-group" role="tablist" aria-label="Selecionar rolo"></div>
           <div class="row-wrap">
@@ -88,7 +88,7 @@
           </div>
         </section>
 
-        <section class="dream-pod">
+        <section class="dream-pod pod-secondary pod-collapsible" data-collapsed="true">
           <div class="pod-title"><span>Razões Primas</span></div>
           <select id="sel-prime-preset" aria-label="Razões primas">
             <option value="3.1,5.3,7.1,11.3">Primos Clássicos (3.1 · 5.3 · 7.1 · 11.3s)</option>
@@ -125,7 +125,7 @@
 
       <!-- RIGHT ORBITAL WING -->
       <aside class="tape-wing">
-        <section class="dream-pod">
+        <section class="dream-pod pod-primary">
           <div class="pod-title"><span>Rituais da Fita</span></div>
           <div class="chip-group">
             <button id="btn-mute" type="button">Mute</button>
@@ -156,7 +156,7 @@
           </div>
         </section>
 
-        <section class="dream-pod">
+        <section class="dream-pod pod-secondary pod-collapsible">
           <div class="pod-title"><span>Tom &amp; Arquivo</span><strong id="val-tone">14kHz</strong></div>
           <input id="rng-tone" type="range" min="800" max="16000" step="100" value="14000" aria-label="Filtro de Tom" />
           <button type="button" class="btn-sigil" data-drawer-toggle="drawer-tape-io">✦ Exportar, Stems &amp; Pack</button>

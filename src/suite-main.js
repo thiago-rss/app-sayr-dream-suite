@@ -246,20 +246,30 @@ function setBtnLabelPreservingEclipse(btn, text) {
 }
 
 function applyTheme(themeId, broadcast = true) {
-  state.theme = themeId;
-  document.documentElement.dataset.theme = themeId;
-  try { localStorage.setItem('sayr-dream-suite:theme', themeId); } catch { /* ignore */ }
+  const themeMeta = DREAM_THEMES.find((t) => t.id === themeId) || DREAM_THEMES[0];
+  state.theme = themeMeta.id;
+  document.documentElement.dataset.theme = themeMeta.id;
+  document.documentElement.dataset.mode = themeMeta.mode || 'dark';
+  try {
+    localStorage.setItem('sayr-dream-suite:theme', themeMeta.id);
+    localStorage.setItem('sayr_theme_palette_v2', themeMeta.id);
+  } catch { /* ignore */ }
   const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
   if (broadcast) {
-    syncChannel?.postMessage({
+    const payload = {
       source: SUITE_SLUG,
       type: 'theme-sync',
-      theme: themeId,
+      theme: themeMeta.id,
+      mode: themeMeta.mode || 'dark',
       observatoryMode: true,
       accentHex: pal.hex,
       sayrThread: '#dfb86c'
-    });
-    setStatus(`Tema: ${themeId}`);
+    };
+    syncChannel?.postMessage(payload);
+    for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
+      try { iframe.contentWindow?.postMessage(payload, window.location.origin); } catch { /* ignore */ }
+    }
+    setStatus(`Tema: ${themeMeta.label}`);
   }
 }
 
@@ -692,8 +702,8 @@ function renderDiagnostics() {
   const caps = [
     ['AudioWorklet', typeof AudioWorkletNode !== 'undefined' ? 'Disponível' : 'Indisponível'],
     ['Plano Gráfico', spectrumRenderer.backend === 'webgl2' ? 'WebGL2 Shader 60fps' : 'Canvas 2D Fallback'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v9' : 'Indisponível'],
-    ['Identidade UI', 'Observatório Cinético v3.4 (20 temas)'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v10' : 'Indisponível'],
+    ['Identidade UI', 'Observatório Cinético v3.5 (6 temas)'],
     ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`]
   ];
@@ -816,15 +826,19 @@ applyScalaTuning(activeScale, activeKbm, { silent: true });
 for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
   iframe.addEventListener('load', () => {
     applyScalaTuning(activeScale, activeKbm, { silent: true });
+    const themeMeta = DREAM_THEMES.find((t) => t.id === state.theme) || DREAM_THEMES[0];
     const pal = INSTRUMENT_PALETTES[state.primaryApp] || INSTRUMENT_PALETTES.tape;
-    syncChannel?.postMessage({
+    const payload = {
       source: SUITE_SLUG,
       type: 'theme-sync',
-      theme: state.theme,
+      theme: themeMeta.id,
+      mode: themeMeta.mode || 'dark',
       observatoryMode: true,
       accentHex: pal.hex,
       sayrThread: '#dfb86c'
-    });
+    };
+    syncChannel?.postMessage(payload);
+    try { iframe.contentWindow?.postMessage(payload, window.location.origin); } catch { /* ignore */ }
   });
 }
 
@@ -1005,7 +1019,7 @@ const paletteCommands = [
   })),
   ...DREAM_THEMES.map((t) => ({
     title: `Tema: ${t.label}`,
-    subtitle: 'Observatório Dream ou paleta canônica Labs',
+    subtitle: 'Tema exclusivo do Observatório Dream',
     category: 'Tema',
     keywords: `tema theme ${t.id} ${t.label}`,
     run: () => {
@@ -1088,4 +1102,4 @@ enhanceSigilButtons(document);
 wasmBridge.init().then(() => renderDiagnostics());
 requestAnimationFrame(animLoop);
 
-console.info(`[${SUITE_SLUG}] v3.4.0 pronta (Observatório Óptico-Cinético: 4 Temas Dream + 16 Labs, 5 Controles SVG Cinéticos, Telemetria 60fps, Constelação de Plasma e WebGL2 Dicroico).`);
+console.info(`[${SUITE_SLUG}] v3.5.0 pronta (Observatório Óptico-Cinético Puro: 6 Temas Exclusivos sincronizados nos 4 motores, Hierarquia 3 Níveis, 5 Controles SVG Cinéticos e WebGL2 Dicroico).`);

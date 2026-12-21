@@ -1,29 +1,14 @@
 /**
- * dream-i18n.js — 6 idiomas (PT/EN/ES/FR/AR-RTL/TR) e 16 temas Atelier WCAG AA/AAA
- * em paridade com o Sayr Audio Labs.
+ * dream-i18n.js — 6 idiomas (PT/EN/ES/FR/AR-RTL/TR) e 6 Temas Exclusivos do Observatório Dream.
  */
 
 export const DREAM_THEMES = [
-  { id: 'abyssal_dichroic', label: '✦ Abyssal Dichroic (Dream)' },
-  { id: 'obsidian_mercury', label: '✦ Obsidian Mercury (Dream)' },
-  { id: 'solar_caustic', label: '✦ Solar Caustic (Dream Claro)' },
-  { id: 'astral_velvet', label: '✦ Astral Velvet (Dream)' },
-  { id: 'damascus_oud', label: 'Damascus Oud (Labs)' },
-  { id: 'cairo_night', label: 'Cairo Night (Labs)' },
-  { id: 'istanbul_ebony', label: 'Istanbul Ebony (Labs)' },
-  { id: 'baghdad_cedar', label: 'Baghdad Cedar (Labs)' },
-  { id: 'isfahan_lapis', label: 'Isfahan Lapis (Labs)' },
-  { id: 'aleppo_obsidian', label: 'Aleppo Obsidian (Labs)' },
-  { id: 'chiaroscuro', label: 'Chiaroscuro AAA (Labs)' },
-  { id: 'samarqand_teal', label: 'Samarqand Teal (Labs)' },
-  { id: 'fez_ivory', label: 'Fez Ivory (Claro)' },
-  { id: 'tezhip_parchment', label: 'Tezhip Parchment (Claro)' },
-  { id: 'kufic_linen', label: 'Kufic Linen (Claro)' },
-  { id: 'andalus_sand', label: 'Andalus Sand (Claro)' },
-  { id: 'cordoba_stone', label: 'Cordoba Stone (Claro)' },
-  { id: 'nile_papyrus', label: 'Nile Papyrus (Claro)' },
-  { id: 'levant_marble', label: 'Levant Marble (Claro)' },
-  { id: 'bosphorus_day', label: 'Bosphorus Day (Claro)' }
+  { id: 'abyssal_dichroic', label: '✦ Abyssal Dichroic', mode: 'dark' },
+  { id: 'obsidian_mercury', label: '✦ Obsidian Mercury', mode: 'dark' },
+  { id: 'astral_velvet', label: '✦ Astral Velvet', mode: 'dark' },
+  { id: 'volcanic_prism', label: '✦ Volcanic Prism', mode: 'dark' },
+  { id: 'solar_caustic', label: '✦ Solar Caustic (Claro)', mode: 'light' },
+  { id: 'opal_mist', label: '✦ Opal Mist (Claro)', mode: 'light' }
 ];
 
 export const DREAM_LANGS = {
