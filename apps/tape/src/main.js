@@ -11,7 +11,7 @@ import {
 import { TapeCanvasRenderer } from './ui/tape-canvas.js';
 
 const APP_SLUG = 'sayr-tape';
-const MUSICAL_RATIOS = [-2, -1.5, -1, -0.75, -0.6667, -0.5, 0.5, 0.6667, 0.75, 1, 1.5, 2];
+let MUSICAL_RATIOS = [-2, -1.5, -1, -0.75, -0.6667, -0.5, 0.5, 0.6667, 0.75, 1, 1.5, 2];
 const syncBridge = new SayrSyncBridge(APP_SLUG);
 const syncChannel = syncBridge.channel;
 const masterRecorder = new MasterWavRecorder(APP_SLUG);
@@ -45,6 +45,8 @@ const state = {
   ratioLock: false,
   saturation: 1.35,
   wear: 0.28,
+  customTuningTable: null,
+  customTuningName: null,
   reels: [
     { lengthSec: 3.1, loopStart: 0, loopEnd: 1, speed: 1.0, feedback: 0.88, gain: 0.78, drift: 1.0, pan: -0.65, muted: false, solo: false },
     { lengthSec: 5.3, loopStart: 0, loopEnd: 1, speed: 1.0, feedback: 0.88, gain: 0.78, drift: 1.0, pan: -0.22, muted: false, solo: false },
@@ -1203,5 +1205,32 @@ mountWave4SuiteBridge({
   },
   onThemeSync: (themeId) => {
     document.documentElement.dataset.theme = themeId;
+  },
+  onTuningSync: (msg) => {
+    if (Array.isArray(msg.tableHz) && msg.tableHz.length === 128) {
+      state.customTuningTable = msg.tableHz;
+      state.customTuningName = msg.name || 'Scala';
+      const c4 = msg.tableHz[60] || 261.6256;
+      const posRatios = [48, 53, 55, 60, 65, 67, 72].map((m) => Number((msg.tableHz[m] / c4).toFixed(4)));
+      MUSICAL_RATIOS = [...posRatios.slice().reverse().map((r) => -r), ...posRatios];
+      setStatus(`Afinação Scala: ${state.customTuningName}`);
+    }
+  },
+  onBleMidi: async (events) => {
+    await ensureAudio();
+    for (const ev of events) {
+      if (ev.kind === 'noteon') {
+        const ratio = Array.isArray(state.customTuningTable)
+          ? state.customTuningTable[Math.max(0, Math.min(127, ev.note))] / Math.max(20, state.customTuningTable[60])
+          : Math.pow(2, (ev.note - 60) / 12);
+        const speed = Math.max(-2, Math.min(2, Number(ratio.toFixed(3))));
+        state.reels[state.activeReel].speed = speed;
+        workletNode?.port.postMessage({ type: 'setReelParam', reel: state.activeReel, speed });
+        syncControlsToActiveReel();
+      } else if (ev.kind === 'cc' && (ev.cc === 1 || ev.cc === 74)) {
+        state.toneHz = Math.round(600 + (ev.value || 0) * 15000);
+        workletNode?.port.postMessage({ type: 'setGlobal', toneHz: state.toneHz });
+      }
+    }
   }
 });

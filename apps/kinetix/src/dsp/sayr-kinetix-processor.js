@@ -20,6 +20,7 @@ class SayrKinetixProcessor extends AudioWorkletProcessor {
     this.releaseCoeff = 0.0012;
     this.delayMix = 0.28;
     this.masterGain = 0.34;
+    this.tuningTable = null;
 
     this.voices = [];
     for (let i = 0; i < MAX_VOICES; i++) {
@@ -81,10 +82,15 @@ class SayrKinetixProcessor extends AudioWorkletProcessor {
       if (typeof msg.delayMix === 'number') this.delayMix = Math.max(0, Math.min(0.75, msg.delayMix));
       return;
     }
+    if (msg.type === 'setTuningTable' && Array.isArray(msg.tableHz) && msg.tableHz.length === 128) {
+      this.tuningTable = msg.tableHz.map((f) => (Number.isFinite(f) && f > 15 ? f : 440));
+      return;
+    }
     if (msg.type === 'noteOn') {
       const v = this.findOrAllocVoice(msg.voiceId || 'main');
       v.active = true;
-      v.baseFreq = 440 * Math.pow(2, ((msg.note ?? 60) - 69) / 12);
+      const midiNote = Math.max(0, Math.min(127, Math.round(msg.note ?? 60)));
+      v.baseFreq = this.tuningTable ? this.tuningTable[midiNote] : 440 * Math.pow(2, ((msg.note ?? 60) - 69) / 12);
       const vel = Math.max(0.18, Math.min(1, msg.velocity ?? 0.72));
       v.targetEnv = vel;
       if (typeof msg.pan === 'number') v.pan = Math.max(-0.95, Math.min(0.95, msg.pan));

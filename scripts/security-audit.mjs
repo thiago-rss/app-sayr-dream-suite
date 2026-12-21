@@ -77,7 +77,12 @@ for (const [swFile, prefix] of swChecks) {
 }
 
 // 4. GitHub Workflows least-privilege permissions
-for (const wf of ['.github/workflows/ci.yml', '.github/workflows/pages.yml', '.github/workflows/security-integrity-audit.yml']) {
+for (const wf of [
+  '.github/workflows/ci.yml',
+  '.github/workflows/pages.yml',
+  '.github/workflows/security-integrity-audit.yml',
+  '.github/workflows/tauri-desktop.yml'
+]) {
   check(fs.existsSync(wf), `Workflow ausente: ${wf}`);
   if (fs.existsSync(wf)) {
     const yml = fs.readFileSync(wf, 'utf8');

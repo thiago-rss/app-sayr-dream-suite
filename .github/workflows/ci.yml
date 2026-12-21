@@ -1,4 +1,4 @@
-name: CI — Verify Sayr Dream Suite
+name: CI — Verify & E2E Sayr Dream Suite
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  qa-suite:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,5 +23,23 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Run unit tests and integrity gate
-        run: npm run verify
+      - name: Run full QA Suite (5/5 apps + Smoke HTTP + Security Audit)
+        run: npm run qa:suite
+
+  e2e-chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    needs: qa-suite
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install Playwright Chromium (ephemeral CI runner)
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Run Headless Browser E2E Suite
+        run: npm run test:e2e:strict

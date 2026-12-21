@@ -6,7 +6,17 @@ pub struct BridgeStatus {
     pub runtime: &'static str,
     pub osc_udp: bool,
     pub native_audio: bool,
+    pub mts_esp: bool,
+    pub ableton_link_osc: bool,
     pub version: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct DeviceInventory {
+    pub native_audio_enabled: bool,
+    pub audio_outputs: Vec<String>,
+    pub midi_inputs: Vec<String>,
+    pub midi_outputs: Vec<String>,
 }
 
 #[tauri::command]
@@ -15,12 +25,68 @@ pub fn bridge_status() -> BridgeStatus {
         runtime: "tauri-v2",
         osc_udp: true,
         native_audio: cfg!(feature = "native-audio"),
+        mts_esp: true,
+        ableton_link_osc: true,
         version: env!("CARGO_PKG_VERSION"),
     }
 }
 
 #[tauri::command]
-pub fn send_osc_udp(target: String, address: String, args: Vec<serde_json::Value>) -> Result<usize, String> {
+pub fn list_audio_midi_devices() -> DeviceInventory {
+    #[cfg(feature = "native-audio")]
+    {
+        use cpal::traits::{DeviceTrait, HostTrait};
+        let host = cpal::default_host();
+        let audio_outputs = host
+            .output_devices()
+            .map(|devs| devs.filter_map(|d| d.name().ok()).collect())
+            .unwrap_or_default();
+
+        let midi_inputs = midir::MidiInput::new("sayr-dream-in")
+            .ok()
+            .map(|mi| {
+                mi.ports()
+                    .iter()
+                    .filter_map(|p| mi.port_name(p).ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let midi_outputs = midir::MidiOutput::new("sayr-dream-out")
+            .ok()
+            .map(|mo| {
+                mo.ports()
+                    .iter()
+                    .filter_map(|p| mo.port_name(p).ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        return DeviceInventory {
+            native_audio_enabled: true,
+            audio_outputs,
+            midi_inputs,
+            midi_outputs,
+        };
+    }
+
+    #[cfg(not(feature = "native-audio"))]
+    {
+        DeviceInventory {
+            native_audio_enabled: false,
+            audio_outputs: vec!["WebAudio Default Output".to_string()],
+            midi_inputs: vec!["WebMIDI / BLE MIDI Bridge".to_string()],
+            midi_outputs: vec!["WebMIDI / OSC UDP Bridge".to_string()],
+        }
+    }
+}
+
+#[tauri::command]
+pub fn send_osc_udp(
+    target: String,
+    address: String,
+    args: Vec<serde_json::Value>,
+) -> Result<usize, String> {
     let payload = serde_json::json!({
         "protocol": "osc/1.0",
         "address": address,
@@ -28,13 +94,44 @@ pub fn send_osc_udp(target: String, address: String, args: Vec<serde_json::Value
     })
     .to_string();
     let socket = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-    socket.send_to(payload.as_bytes(), &target).map_err(|e| e.to_string())
+    socket
+        .send_to(payload.as_bytes(), &target)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn sync_tuning_mts_esp(
+    target: String,
+    scale_name: String,
+    table_hz: Vec<f64>,
+) -> Result<usize, String> {
+    if table_hz.len() != 128 {
+        return Err(format!(
+            "Tabela MTS-ESP deve conter exatamente 128 frequências (recebido: {})",
+            table_hz.len()
+        ));
+    }
+    let payload = serde_json::json!({
+        "protocol": "osc/1.0",
+        "address": "/sayr/mts-esp/table",
+        "args": [scale_name, 128, table_hz]
+    })
+    .to_string();
+    let socket = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    socket
+        .send_to(payload.as_bytes(), &target)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bridge_status, send_osc_udp])
+        .invoke_handler(tauri::generate_handler![
+            bridge_status,
+            list_audio_midi_devices,
+            send_osc_udp,
+            sync_tuning_mts_esp
+        ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar Sayr Dream Suite Desktop");
 }

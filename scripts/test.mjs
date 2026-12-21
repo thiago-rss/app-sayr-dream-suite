@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -24,7 +25,7 @@ import {
 import { decodeBleMidiPacket } from '../src/core/ble-midi-bridge.js';
 import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
 import { WorkletClockBridge } from '../src/core/worklet-clock-bridge.js';
-import { buildSfzDocument } from '../apps/tape/src/core/sayr-wave4-engine.js';
+import { buildSfzDocument, quantizeFreqToScalaTable } from '../apps/tape/src/core/sayr-wave4-engine.js';
 import { NativeDawBridge, buildOscMessage, detectNativeHost } from '../src/core/native-daw-bridge.js';
 
 test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
@@ -160,4 +161,20 @@ test('NativeDawBridge: detecção de host, OSC 1.0, Ableton Link e MTS-ESP', asy
   assert.equal(res.packet.address, '/sayr/link/state');
   const mts = await bridge.pushMtsEspTable('24-TET', new Array(128).fill(440));
   assert.equal(mts.packet.args[1], 128);
+});
+
+test('Scala DSP Quantizer, Rust Tauri Native Commands & C++20 AUv3 Kernel', () => {
+  const table = buildFrequencyTable(SCALA_PRESETS['hijaz-just']);
+  const q = quantizeFreqToScalaTable(442.5, table);
+  assert.ok(table.includes(q));
+  assert.ok(Math.abs(q - 440) < 15);
+
+  const rustSrc = fs.readFileSync(new URL('../desktop/src-tauri/src/lib.rs', import.meta.url), 'utf8');
+  assert.ok(rustSrc.includes('list_audio_midi_devices'));
+  assert.ok(rustSrc.includes('sync_tuning_mts_esp'));
+
+  const cppKernel = fs.readFileSync(new URL('../native/auv3/SayrDreamDSPKernel.hpp', import.meta.url), 'utf8');
+  assert.ok(cppKernel.includes('class SayrDreamDSPKernel'));
+  assert.ok(cppKernel.includes('loadScalaTable'));
+  assert.ok(cppKernel.includes('ModalResonatorBank'));
 });

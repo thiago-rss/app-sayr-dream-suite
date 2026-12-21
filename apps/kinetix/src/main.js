@@ -83,6 +83,8 @@ const state = {
   editZones: false,
   autoImpulse: false,
   pulseBpm: 25,
+  customTuningTable: null,
+  customTuningName: null,
   routes: [
     { source: 'x', dest: 'pitchBend', curve: 'linear' },
     { source: 'y', dest: 'cc74', curve: 'exp' },
@@ -260,7 +262,13 @@ function triggerWavSample(exactMidi, velocity) {
   const src = audioCtx.createBufferSource();
   const gain = audioCtx.createGain();
   src.buffer = sampleBuffer;
-  src.playbackRate.value = Math.pow(2, (exactMidi - sampleBaseMidi) / 12);
+  if (Array.isArray(state.customTuningTable) && state.customTuningTable.length === 128) {
+    const idx = Math.max(0, Math.min(127, Math.round(exactMidi)));
+    const baseIdx = Math.max(0, Math.min(127, Math.round(sampleBaseMidi)));
+    src.playbackRate.value = Math.max(0.125, Math.min(8, state.customTuningTable[idx] / Math.max(20, state.customTuningTable[baseIdx])));
+  } else {
+    src.playbackRate.value = Math.pow(2, (exactMidi - sampleBaseMidi) / 12);
+  }
   gain.gain.value = Math.max(0.08, Math.min(0.65, velocity * 0.55));
   src.connect(gain);
   gain.connect(audioCtx.destination);
@@ -337,6 +345,9 @@ async function ensureAudioRunning() {
     const stageOut = binauralStage.attach(audioCtx, workletNode, audioCtx.destination);
     await masterRecorder.attach(audioCtx, stageOut);
     pushSynthParams();
+    if (Array.isArray(state.customTuningTable) && state.customTuningTable.length === 128) {
+      workletNode.port.postMessage({ type: 'setTuningTable', tableHz: state.customTuningTable });
+    }
     triggerMicrotonalNoteOn('drone', 0.5, state.rootNote, 0.6, performance.now());
   }
   if (audioCtx.state !== 'running') await audioCtx.resume();
@@ -781,7 +792,7 @@ mountWave4SuiteBridge({
   sfzLabel: '📦 SFZ/.sayrinst',
   onToggleLiveIn: async (btn) => {
     try {
-      await ensureAudio();
+      await ensureAudioRunning();
       if (!liveInput.active) {
         await liveInput.start(audioCtx);
         btn.textContent = '■ Mic Ativo';
@@ -812,7 +823,7 @@ mountWave4SuiteBridge({
     }
   },
   onToggleBinaural: async (enabled) => {
-    await ensureAudio();
+    await ensureAudioRunning();
     binauralStage.setEnabled(enabled);
     elBadge.textContent = enabled ? 'Binaural 3D HRTF ativo' : 'Binaural 3D desativado';
     return enabled;
@@ -871,5 +882,32 @@ mountWave4SuiteBridge({
   },
   onThemeSync: (themeId) => {
     document.documentElement.dataset.theme = themeId;
+  },
+  onTuningSync: (msg) => {
+    if (Array.isArray(msg.tableHz) && msg.tableHz.length === 128) {
+      state.customTuningTable = msg.tableHz;
+      state.customTuningName = msg.name || 'Scala';
+      workletNode?.port.postMessage({ type: 'setTuningTable', tableHz: msg.tableHz });
+      elBadge.textContent = `Scala: ${state.customTuningName} (${msg.refHz || 440} Hz)`;
+    }
+  },
+  onBleMidi: async (events) => {
+    await ensureAudioRunning();
+    for (const ev of events) {
+      if (ev.kind === 'noteon') {
+        const voiceId = `ble-${ev.note}`;
+        workletNode?.port.postMessage({ type: 'noteOn', voiceId, note: ev.note, velocity: ev.velocity || 0.75, pan: ((ev.note % 12) / 11) * 1.4 - 0.7 });
+        triggerWavSample(ev.note, ev.velocity || 0.75);
+        engine.applyImpulse(Math.max(0.35, (ev.velocity || 0.7) * 0.95));
+      } else if (ev.kind === 'noteoff') {
+        workletNode?.port.postMessage({ type: 'noteOff', voiceId: `ble-${ev.note}` });
+      } else if (ev.kind === 'cc' && (ev.cc === 1 || ev.cc === 74)) {
+        state.cutoffHz = Math.round(350 + (ev.value || 0) * 9000);
+        if (rngCutoff) rngCutoff.value = String(state.cutoffHz);
+        pushSynthParams();
+      } else if (ev.kind === 'pitchbend') {
+        workletNode?.port.postMessage({ type: 'pitchBend', voiceId: 'drone', value: ev.value || 0 });
+      }
+    }
   }
 });
