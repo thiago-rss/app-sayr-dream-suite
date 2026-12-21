@@ -81,7 +81,8 @@ for (const wf of [
   '.github/workflows/ci.yml',
   '.github/workflows/pages.yml',
   '.github/workflows/security-integrity-audit.yml',
-  '.github/workflows/tauri-desktop.yml'
+  '.github/workflows/tauri-desktop.yml',
+  '.github/workflows/build-wasm.yml'
 ]) {
   check(fs.existsSync(wf), `Workflow ausente: ${wf}`);
   if (fs.existsSync(wf)) {

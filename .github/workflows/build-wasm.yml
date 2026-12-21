@@ -1,0 +1,37 @@
+name: Build C++20 WASM DSP Kernel
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/**'
+      - '.github/workflows/build-wasm.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+      - name: Compile SayrDreamDSPKernel to WASM
+        run: |
+          mkdir -p assets/wasm
+          emcc -std=c++20 -O3 --no-entry native/auv3/sayr_dream_wasm.cpp \
+            -sEXPORTED_FUNCTIONS='["_sayr_dream_init","_sayr_dream_set_macros","_sayr_dream_load_tuning_128","_sayr_dream_note_freq","_sayr_dream_process"]' \
+            -sSTANDALONE_WASM=1 \
+            -o assets/wasm/sayr-dream-dsp.wasm
+          ls -lh assets/wasm/sayr-dream-dsp.wasm
+      - name: Upload WASM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sayr-dream-dsp-wasm
+          path: assets/wasm/sayr-dream-dsp.wasm

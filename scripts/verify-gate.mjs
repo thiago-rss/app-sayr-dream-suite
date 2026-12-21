@@ -13,16 +13,20 @@ const requiredFiles = [
   'manifest.webmanifest',
   'assets/icon.svg',
   'README.md',
+  'RELEASE_CHECKLIST.md',
   '.nojekyll',
   'src/suite-styles.css',
   'src/suite-main.js',
   'src/core/suite-engine.js',
   'src/core/dream-i18n.js',
   'src/core/dream-pack-vault.js',
+  'src/core/command-palette.js',
+  'src/core/dream-wasm-bridge.js',
   'scripts/security-audit.mjs',
   'scripts/qa-suite.mjs',
   'scripts/smoke-suite.mjs',
   'scripts/e2e-suite.mjs',
+  'scripts/check-shared-wave4.mjs',
   'src/dsp/master-clock-worklet.js',
   'src/core/worklet-clock-bridge.js',
   'src/core/scala-tuning-engine.js',
@@ -33,13 +37,16 @@ const requiredFiles = [
   'desktop/tauri.conf.json',
   'desktop/src-tauri/Cargo.toml',
   'desktop/src-tauri/src/lib.rs',
+  'desktop/src-tauri/src/sayr_dsp_ffi.rs',
   'native/auv3/SayrDreamDSPKernel.hpp',
+  'native/auv3/sayr_dream_wasm.cpp',
   'native/auv3/README.md',
   'docs/NATIVE-DAW-BRIDGE-SPEC.md',
   'scripts/sync-apps.mjs',
   '.github/workflows/ci.yml',
   '.github/workflows/pages.yml',
   '.github/workflows/tauri-desktop.yml',
+  '.github/workflows/build-wasm.yml',
   'apps/tape/index.html',
   'apps/kinetix/index.html',
   'apps/body/index.html',
@@ -50,7 +57,7 @@ for (const req of requiredFiles) {
   check(fs.existsSync(req), `Arquivo obrigatório ausente: ${req}`);
 }
 
-for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs', 'src/core/dream-i18n.js', 'src/core/dream-pack-vault.js', 'scripts/security-audit.mjs', 'scripts/qa-suite.mjs', 'scripts/smoke-suite.mjs', 'scripts/e2e-suite.mjs', 'src/dsp/master-clock-worklet.js', 'src/core/worklet-clock-bridge.js', 'src/core/scala-tuning-engine.js', 'src/core/ble-midi-bridge.js', 'src/core/suite-session-recorder.js', 'src/core/native-daw-bridge.js', 'scripts/install-hooks.mjs']) {
+for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'src/core/command-palette.js', 'src/core/dream-wasm-bridge.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs', 'scripts/check-shared-wave4.mjs', 'src/core/dream-i18n.js', 'src/core/dream-pack-vault.js', 'scripts/security-audit.mjs', 'scripts/qa-suite.mjs', 'scripts/smoke-suite.mjs', 'scripts/e2e-suite.mjs', 'src/dsp/master-clock-worklet.js', 'src/core/worklet-clock-bridge.js', 'src/core/scala-tuning-engine.js', 'src/core/ble-midi-bridge.js', 'src/core/suite-session-recorder.js', 'src/core/native-daw-bridge.js', 'scripts/install-hooks.mjs']) {
   try {
     execFileSync(process.execPath, ['--check', jsFile], { stdio: 'pipe' });
   } catch (err) {
@@ -62,7 +69,7 @@ for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 
 
 const sw = fs.readFileSync('sw.js', 'utf8');
 check(sw.includes(`CACHE_PREFIX = '${SLUG}-'`), `sw.js sem CACHE_PREFIX '${SLUG}-'`);
-check(sw.includes(`CACHE_NAME = '${SLUG}-v5'`), `sw.js sem CACHE_NAME '${SLUG}-v5'`);
+check(sw.includes(`CACHE_NAME = '${SLUG}-v6'`), `sw.js sem CACHE_NAME '${SLUG}-v6'`);
 
 const html = fs.readFileSync('index.html', 'utf8');
 const csp = html.match(/http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i);
@@ -82,4 +89,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.5.0, PWA v5, 4 apps integrados, Scala/BLE-MIDI DSP, E2E, Tauri+AUv3, CSP estrita, zero innerHTML).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.6.0, PWA v6, ⌘K + 3 Perfis, SSOT, WASM Bridge, Tauri FFI + AUv3 C++20, CSP estrita, zero innerHTML).`);

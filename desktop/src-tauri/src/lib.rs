@@ -1,3 +1,5 @@
+mod sayr_dsp_ffi;
+
 use serde::Serialize;
 use std::net::UdpSocket;
 
@@ -123,11 +125,17 @@ pub fn sync_tuning_mts_esp(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn dream_dsp_status() -> sayr_dsp_ffi::DreamDspStatus {
+    sayr_dsp_ffi::dsp_status()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             bridge_status,
+            dream_dsp_status,
             list_audio_midi_devices,
             send_osc_udp,
             sync_tuning_mts_esp

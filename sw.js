@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'sayr-dream-suite-';
-const CACHE_NAME = 'sayr-dream-suite-v5';
+const CACHE_NAME = 'sayr-dream-suite-v6';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -15,7 +15,9 @@ const PRECACHE_URLS = [
   './src/core/ble-midi-bridge.js',
   './src/core/suite-session-recorder.js',
   './src/dsp/master-clock-worklet.js',
-  './src/core/native-daw-bridge.js'
+  './src/core/native-daw-bridge.js',
+  './src/core/command-palette.js',
+  './src/core/dream-wasm-bridge.js'
 ];
 
 self.addEventListener('install', (event) => {

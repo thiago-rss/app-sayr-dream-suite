@@ -21,6 +21,8 @@ import {
   buildSuiteSayrPack,
   parseSuiteSayrPack
 } from './core/dream-pack-vault.js';
+import { ONBOARDING_PROFILES, mountCommandPalette } from './core/command-palette.js';
+import { DreamWasmBridge } from './core/dream-wasm-bridge.js';
 
 const SUITE_SLUG = 'sayr-dream-suite';
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sayr-sync-v1') : null;
@@ -232,6 +234,7 @@ for (const btn of closeDrawerBtns) {
 // ── Master Clock (AudioWorklet zero-jitter com fallback automático) ──
 const sessionRecorder = new SuiteSessionRecorder();
 const nativeBridge = new NativeDawBridge();
+const wasmBridge = new DreamWasmBridge();
 const clock = new WorkletClockBridge(100, (tick) => {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'clock', ...tick });
   if (tick.playing && tick.isQuarter && elClockLed) {
@@ -251,12 +254,14 @@ btnClockToggle?.addEventListener('click', async () => {
 rngClockBpm?.addEventListener('input', () => {
   const bpm = clock.setBpm(Number(rngClockBpm.value));
   valClockBpm.textContent = `${bpm} BPM`;
+  sessionRecorder.recordEvent('clock', { bpm });
 });
 
 btnClockTap?.addEventListener('click', () => {
   const bpm = clock.tap();
   rngClockBpm.value = String(bpm);
   valClockBpm.textContent = `${bpm} BPM`;
+  sessionRecorder.recordEvent('clock', { bpm });
   setStatus(`Tap Tempo: ${bpm} BPM`);
 });
 
@@ -619,7 +624,8 @@ function renderDiagnostics() {
     ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
     ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
     ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v4' : 'Indisponível'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v6' : 'Indisponível'],
+    ['Motor DSP Híbrido', wasmBridge.status().wasmActive ? 'C++20 WASM ativo' : 'AudioWorklet JS (Fallback)'],
     ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`],
     ['BLE MIDI (Web Bluetooth)', navigator.bluetooth ? 'Disponível' : 'Indisponível']
   ];
@@ -711,16 +717,25 @@ const btnSessionExport = document.getElementById('btn-session-export');
 let activeScale = SCALA_PRESETS['24-tet'];
 let activeKbm = null;
 
-function applyScalaTuning(scale, kbm = activeKbm) {
+function applyScalaTuning(scale, kbm = activeKbm, { silent = false } = {}) {
   activeScale = scale;
   activeKbm = kbm;
   const tableHz = buildFrequencyTable(scale, kbm);
   const refHz = kbm?.referenceHz || 440;
   if (valScalaInfo) valScalaInfo.textContent = `${scale.name} (${scale.cents.length} graus) · A4=${refHz}Hz`;
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'tuning-sync', name: scale.name, refHz, tableHz });
-  sessionRecorder.recordEvent('tuning', { name: scale.name, refHz });
+  if (!silent) {
+    sessionRecorder.recordEvent('tuning', { name: scale.name, refHz });
+    setStatus(`Afinação: ${scale.name}`);
+  }
   nativeBridge.pushMtsEspTable(scale.name, tableHz);
-  setStatus(`Afinação: ${scale.name}`);
+}
+
+applyScalaTuning(activeScale, activeKbm, { silent: true });
+for (const iframe of document.querySelectorAll('.suite-pane iframe')) {
+  iframe.addEventListener('load', () => {
+    applyScalaTuning(activeScale, activeKbm, { silent: true });
+  });
 }
 
 if (selScalaPreset) {
@@ -813,7 +828,16 @@ btnSessionReplay?.addEventListener('click', () => {
     return;
   }
   const ok = sessionRecorder.replay((ev) => {
-    if (ev.type === 'macro') broadcastMacro(ev.payload.x, ev.payload.y);
+    if (ev.type === 'macro') {
+      broadcastMacro(ev.payload.x, ev.payload.y);
+    } else if (ev.type === 'clock' && typeof ev.payload?.bpm === 'number') {
+      const bpm = clock.setBpm(ev.payload.bpm);
+      if (rngClockBpm) rngClockBpm.value = String(bpm);
+      if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
+    } else if (ev.type === 'tuning' && ev.payload?.name) {
+      const matched = Object.values(SCALA_PRESETS).find((sc) => sc.name === ev.payload.name);
+      if (matched) applyScalaTuning(matched, activeKbm, { silent: true });
+    }
   }, () => {
     btnSessionReplay.textContent = '▶ Reproduzir';
     setStatus('Reprodução da timeline concluída');
@@ -838,4 +862,79 @@ btnSessionExport?.addEventListener('click', () => {
   setStatus('.sayrsession.json exportado');
 });
 
-console.info(`[${SUITE_SLUG}] v2.3.0 pronta (Paridade Fase 2: AudioWorklet Clock, Scala .scl/.kbm, BLE MIDI, Session Recorder, Smoke E2E).`);
+// ── Fase 5 (v2.6.0): Paleta de Comandos (⌘K / Ctrl+K), Perfis de Onboarding e Ponte WASM ──
+function applyOnboardingProfile(profile) {
+  const cfg = profile.config;
+  state.layout = cfg.layout;
+  state.primaryApp = cfg.primaryApp;
+  state.secondaryApp = cfg.secondaryApp;
+  applyLayout();
+  const bpm = clock.setBpm(cfg.bpm);
+  if (rngClockBpm) rngClockBpm.value = String(bpm);
+  if (valClockBpm) valClockBpm.textContent = `${bpm} BPM`;
+  broadcastMacro(cfg.macroX, cfg.macroY);
+  if (cfg.binaural) {
+    Object.assign(state.binaural, cfg.binaural);
+    if (rng3dElev) rng3dElev.value = String(state.binaural.elevationDeg);
+    if (val3dElev) val3dElev.textContent = `${state.binaural.elevationDeg}°`;
+    if (rng3dOrbit) rng3dOrbit.value = String(state.binaural.autoOrbitHz);
+    if (val3dOrbit) val3dOrbit.textContent = `${state.binaural.autoOrbitHz.toFixed(2)} Hz`;
+    if (btn3dGlobal) {
+      btn3dGlobal.classList.toggle('is-active', state.binaural.enabled);
+      btn3dGlobal.textContent = state.binaural.enabled ? '🎧 3D Global ATIVO' : '🎧 Ativar 3D Global';
+    }
+    broadcastBinaural();
+  }
+  if (cfg.scalaPreset && SCALA_PRESETS[cfg.scalaPreset]) {
+    if (selScalaPreset) selScalaPreset.value = cfg.scalaPreset;
+    applyScalaTuning(SCALA_PRESETS[cfg.scalaPreset]);
+  }
+  setStatus(`Perfil ativo: ${profile.title}`);
+}
+
+const paletteCommands = [
+  ...ONBOARDING_PROFILES.map((p) => ({
+    title: p.title,
+    subtitle: p.subtitle,
+    category: 'Perfil',
+    keywords: p.keywords,
+    run: () => applyOnboardingProfile(p)
+  })),
+  { title: 'Layout 1×1 (Foco)', subtitle: 'Exibe um único motor em tela cheia', category: 'Layout', keywords: 'single foco 1x1', run: () => { state.layout = 'single'; applyLayout(); } },
+  { title: 'Layout 2×1 (Dividido)', subtitle: 'Dois motores lado a lado', category: 'Layout', keywords: 'split dividido 2x1', run: () => { state.layout = 'split'; applyLayout(); } },
+  { title: 'Layout 2×2 (Matriz)', subtitle: 'Todos os 4 motores simultâneos', category: 'Layout', keywords: 'quad matriz 2x2', run: () => { state.layout = 'quad'; applyLayout(); } },
+  { title: 'Alternar Clock Mestre', subtitle: 'Inicia ou pausa o pulso sincronizado', category: 'Clock', keywords: 'play stop bpm clock', run: () => btnClockToggle?.click() },
+  { title: 'Abrir Macro XY', subtitle: 'Gaveta do pad XY e gravador de gestos', category: 'Gaveta', keywords: 'xy macro gesto', run: () => toggleDrawer('drawer-xy') },
+  { title: 'Abrir Radar 3D HRTF', subtitle: 'Espacialização binaural global', category: 'Gaveta', keywords: '3d radar binaural hrtf', run: () => toggleDrawer('drawer-3d') },
+  { title: 'Abrir Modo Palco', subtitle: 'Setlist de cenas ao vivo', category: 'Gaveta', keywords: 'palco setlist live', run: () => toggleDrawer('drawer-stage') },
+  { title: 'Abrir Cofre .sayrpack', subtitle: 'Salvar, exportar e importar packs v3', category: 'Gaveta', keywords: 'cofre vault sayrpack', run: () => toggleDrawer('drawer-vault') },
+  { title: 'Abrir Diagnóstico & Scala', subtitle: 'Afinação .scl/.kbm, BLE MIDI e WASM', category: 'Gaveta', keywords: 'diagnostico scala ble midi wasm', run: () => toggleDrawer('drawer-diag') },
+  ...Object.entries(SCALA_PRESETS).map(([id, sc]) => ({
+    title: `Afinação: ${sc.name}`,
+    subtitle: `${sc.cents.length} graus · broadcast + MTS-ESP`,
+    category: 'Scala',
+    keywords: `scala afinacao ${id} ${sc.name}`,
+    run: () => {
+      if (selScalaPreset) selScalaPreset.value = id;
+      applyScalaTuning(sc);
+    }
+  })),
+  ...DREAM_THEMES.map((t) => ({
+    title: `Tema: ${t.label}`,
+    subtitle: 'Sincroniza paleta Atelier na suíte',
+    category: 'Tema',
+    keywords: `tema theme ${t.id} ${t.label}`,
+    run: () => {
+      if (selTheme) selTheme.value = t.id;
+      applyTheme(t.id, true);
+    }
+  }))
+];
+
+const cmdPalette = mountCommandPalette({ commands: paletteCommands });
+const btnCmdPalette = document.getElementById('btn-cmd-palette');
+btnCmdPalette?.addEventListener('click', () => cmdPalette.open());
+
+wasmBridge.init().then(() => renderDiagnostics());
+
+console.info(`[${SUITE_SLUG}] v2.6.0 pronta (Paleta ⌘K, 3 Perfis Onboarding, Ponte Híbrida C++20 WASM + AudioWorklet, SSOT SHA-256).`);

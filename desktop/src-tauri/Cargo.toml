@@ -1,6 +1,6 @@
 [package]
 name = "sayr-dream-suite-desktop"
-version = "2.5.0"
+version = "2.6.0"
 description = "Sayr Dream Suite Desktop Shell (Tauri v2 + OSC UDP + Native Audio/MIDI)"
 authors = ["Sayr Audio Labs"]
 edition = "2021"
@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 default = []
 native-audio = ["dep:cpal", "dep:midir"]
+sayr-dsp-kernel = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

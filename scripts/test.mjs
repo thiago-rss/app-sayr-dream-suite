@@ -27,6 +27,8 @@ import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
 import { WorkletClockBridge } from '../src/core/worklet-clock-bridge.js';
 import { buildSfzDocument, quantizeFreqToScalaTable } from '../apps/tape/src/core/sayr-wave4-engine.js';
 import { NativeDawBridge, buildOscMessage, detectNativeHost } from '../src/core/native-daw-bridge.js';
+import { ONBOARDING_PROFILES, filterCommands } from '../src/core/command-palette.js';
+import { DreamWasmBridge } from '../src/core/dream-wasm-bridge.js';
 
 test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
   const ticks = [];
@@ -131,7 +133,6 @@ test('Scala (.scl / .kbm): parser de razões + cents, tabela 128 notas e round-t
 });
 
 test('BLE MIDI Decoder e SuiteSessionRecorder: decodificação GATT e timeline gravável', () => {
-  // Header 0x80, Timestamp 0x80, NoteOn ch0 (0x90), note 60 (0x3C), vel 100 (0x64)
   const evs = decodeBleMidiPacket(new Uint8Array([0x80, 0x80, 0x90, 0x3c, 0x64]));
   assert.equal(evs.length, 1);
   assert.equal(evs[0].kind, 'noteon');
@@ -163,7 +164,7 @@ test('NativeDawBridge: detecção de host, OSC 1.0, Ableton Link e MTS-ESP', asy
   assert.equal(mts.packet.args[1], 128);
 });
 
-test('Scala DSP Quantizer, Rust Tauri Native Commands & C++20 AUv3 Kernel', () => {
+test('Scala DSP Quantizer, Rust Tauri FFI & C++20 AUv3/WASM Kernel', () => {
   const table = buildFrequencyTable(SCALA_PRESETS['hijaz-just']);
   const q = quantizeFreqToScalaTable(442.5, table);
   assert.ok(table.includes(q));
@@ -172,9 +173,23 @@ test('Scala DSP Quantizer, Rust Tauri Native Commands & C++20 AUv3 Kernel', () =
   const rustSrc = fs.readFileSync(new URL('../desktop/src-tauri/src/lib.rs', import.meta.url), 'utf8');
   assert.ok(rustSrc.includes('list_audio_midi_devices'));
   assert.ok(rustSrc.includes('sync_tuning_mts_esp'));
+  assert.ok(rustSrc.includes('dream_dsp_status'));
 
   const cppKernel = fs.readFileSync(new URL('../native/auv3/SayrDreamDSPKernel.hpp', import.meta.url), 'utf8');
   assert.ok(cppKernel.includes('class SayrDreamDSPKernel'));
   assert.ok(cppKernel.includes('loadScalaTable'));
   assert.ok(cppKernel.includes('ModalResonatorBank'));
+});
+
+test('Command Palette (⌘K), 3 Perfis de Onboarding e DreamWasmBridge fallback', async () => {
+  assert.equal(ONBOARDING_PROFILES.length, 3);
+  const cmds = ONBOARDING_PROFILES.map((p) => ({ title: p.title, subtitle: p.subtitle, keywords: p.keywords, category: 'Perfil' }));
+  const hits = filterCommands(cmds, 'hijaz oud');
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].title.includes('Oudista'));
+
+  const wasm = new DreamWasmBridge();
+  const st = await wasm.init(async () => ({ ok: false }));
+  assert.equal(st.mode, 'audioworklet-fallback');
+  assert.equal(st.wasmActive, false);
 });
