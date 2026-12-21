@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const SLUG = 'sayr-suite';
+const SLUG = 'sayr-dream-suite';
 const failures = [];
 const check = (cond, msg) => { if (!cond) failures.push(msg); };
 
@@ -12,10 +12,14 @@ const requiredFiles = [
   'sw.js',
   'manifest.webmanifest',
   'assets/icon.svg',
+  'README.md',
   '.nojekyll',
   'src/suite-styles.css',
   'src/suite-main.js',
   'src/core/suite-engine.js',
+  'scripts/sync-apps.mjs',
+  '.github/workflows/ci.yml',
+  '.github/workflows/pages.yml',
   'apps/tape/index.html',
   'apps/kinetix/index.html',
   'apps/body/index.html',
@@ -26,7 +30,7 @@ for (const req of requiredFiles) {
   check(fs.existsSync(req), `Arquivo obrigatório ausente: ${req}`);
 }
 
-for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs']) {
+for (const jsFile of ['sw.js', 'src/suite-main.js', 'src/core/suite-engine.js', 'scripts/test.mjs', 'scripts/sync-apps.mjs']) {
   try {
     execFileSync(process.execPath, ['--check', jsFile], { stdio: 'pipe' });
   } catch (err) {
@@ -58,4 +62,4 @@ if (failures.length > 0) {
   console.error(`❌ GATE [${SLUG}] FALHOU:\n` + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`✅ GATE [${SLUG}] APROVADO (suite unificada v2.1.0, PWA v1, 4 apps integrados, Onda 4, CSP estrita, zero innerHTML).`);
+console.log(`✅ GATE [${SLUG}] APROVADO (Sayr Dream Suite v2.1.0, PWA v1, 4 apps integrados, Onda 4, CI/Pages, CSP estrita, zero innerHTML).`);

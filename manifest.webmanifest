@@ -1,11 +1,11 @@
 {
-  "name": "Sayr Studio Suite",
-  "short_name": "Sayr Suite",
-  "description": "Estação modular unificada Sayr Studio: Tape, Kinetix, Body e Optic com Live In, Binaural 3D HRTF, Clock Mestre, XY Macro-Grid e Modo Palco.",
+  "name": "Sayr Dream Suite",
+  "short_name": "Dream Suite",
+  "description": "Estação modular unificada Sayr Dream Suite: Tape, Kinetix, Body e Optic com Live In, Binaural 3D HRTF, Clock Mestre, XY Macro-Grid e Modo Palco.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b0d14",
-  "theme_color": "#0b0d14",
+  "background_color": "#080a10",
+  "theme_color": "#080a10",
   "icons": [
     {
       "src": "assets/icon.svg",

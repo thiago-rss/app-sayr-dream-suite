@@ -1,13 +1,14 @@
 {
-  "name": "app-sayr-suite",
+  "name": "app-sayr-dream-suite",
   "version": "2.1.0",
   "private": true,
   "type": "module",
-  "description": "Sayr Studio Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com Onda 4: Live In, Binaural 3D HRTF, SFZ/Stems, Master Clock, XY Macro-Grid e Modo Palco.",
+  "description": "Sayr Dream Suite — Estação modular unificada (Tape, Kinetix, Body, Optic) com Live In, Binaural 3D HRTF, SFZ/Stems, Clock Mestre, XY Macro-Grid e Modo Palco.",
   "scripts": {
     "test": "node --test scripts/test.mjs",
     "gate": "node scripts/verify-gate.mjs",
     "verify": "npm test && npm run gate",
+    "sync-apps": "node scripts/sync-apps.mjs",
     "serve": "npx --yes serve -l 4170 ."
   }
 }

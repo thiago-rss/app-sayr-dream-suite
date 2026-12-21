@@ -6,7 +6,7 @@ import {
   radarPointToSpatial
 } from './core/suite-engine.js';
 
-const SUITE_SLUG = 'sayr-suite';
+const SUITE_SLUG = 'sayr-dream-suite';
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sayr-sync-v1') : null;
 
 if ('serviceWorker' in navigator) {
