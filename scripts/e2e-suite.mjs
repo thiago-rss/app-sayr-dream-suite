@@ -92,13 +92,25 @@ try {
     await canvas.waitFor({ state: 'attached', timeout: 10000 });
   }
 
-  // Testa alternância de idioma Árabe RTL
+  // Abre a Câmara do Observatório (Slide-Over Drawer) para testar idioma Árabe RTL e temas
+  const btnChamber = page.locator('#btn-topbar-chamber');
+  if (await btnChamber.count()) {
+    await btnChamber.click();
+    await page.locator('#suite-chamber-drawer').waitFor({ state: 'visible', timeout: 5000 });
+  }
+
   const langSelect = page.locator('#sel-suite-lang');
   if (await langSelect.count()) {
+    await langSelect.waitFor({ state: 'visible', timeout: 5000 });
     await langSelect.selectOption('ar');
     const dir = await page.evaluate(() => document.documentElement.dir);
     if (dir !== 'rtl') throw new Error(`Esperado dir="rtl" para árabe, obtido "${dir}"`);
     await langSelect.selectOption('pt');
+  }
+
+  const btnChamberClose = page.locator('#btn-chamber-close');
+  if (await btnChamberClose.count() && await btnChamberClose.isVisible()) {
+    await btnChamberClose.click();
   }
 
   // Testa propagação BroadcastChannel('sayr-sync-v1') de tuning-sync
