@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sayr Dream Suite",
+  "version": "2.4.0",
+  "identifier": "com.sayraudiolabs.dreamsuite",
+  "build": {
+    "frontendDist": "../_site"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Sayr Dream Suite — Estação Modular Unificada",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self';"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all"
+  }
+}

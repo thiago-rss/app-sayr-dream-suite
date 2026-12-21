@@ -14,6 +14,7 @@ import {
 } from './core/scala-tuning-engine.js';
 import { BleMidiBridge } from './core/ble-midi-bridge.js';
 import { SuiteSessionRecorder } from './core/suite-session-recorder.js';
+import { NativeDawBridge } from './core/native-daw-bridge.js';
 import { DREAM_THEMES, getLangPack } from './core/dream-i18n.js';
 import {
   DreamPackVault,
@@ -230,6 +231,7 @@ for (const btn of closeDrawerBtns) {
 
 // ── Master Clock (AudioWorklet zero-jitter com fallback automático) ──
 const sessionRecorder = new SuiteSessionRecorder();
+const nativeBridge = new NativeDawBridge();
 const clock = new WorkletClockBridge(100, (tick) => {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'clock', ...tick });
   if (tick.playing && tick.isQuarter && elClockLed) {
@@ -270,6 +272,7 @@ function broadcastMacro(x, y) {
   if (valMacroY) valMacroY.textContent = `Y: ${Math.round(state.macroY * 100)}%`;
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'macro', x: state.macroX, y: state.macroY });
   sessionRecorder.recordEvent('macro', { x: state.macroX, y: state.macroY });
+  if (nativeBridge.host.osc || nativeBridge.host.auv3) nativeBridge.sendOsc('/sayr/macro/xy', [state.macroX, state.macroY]);
 }
 
 function drawXyPad() {
@@ -616,7 +619,8 @@ function renderDiagnostics() {
     ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
     ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
     ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v3' : 'Indisponível'],
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v4' : 'Indisponível'],
+    ['Host Nativo / DAW', `${nativeBridge.host.runtime} (OSC: ${nativeBridge.host.osc ? 'ON' : 'Web Queue'})`],
     ['BLE MIDI (Web Bluetooth)', navigator.bluetooth ? 'Disponível' : 'Indisponível']
   ];
   for (const [k, v] of caps) {
@@ -715,6 +719,7 @@ function applyScalaTuning(scale, kbm = activeKbm) {
   if (valScalaInfo) valScalaInfo.textContent = `${scale.name} (${scale.cents.length} graus) · A4=${refHz}Hz`;
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'tuning-sync', name: scale.name, refHz, tableHz });
   sessionRecorder.recordEvent('tuning', { name: scale.name, refHz });
+  nativeBridge.pushMtsEspTable(scale.name, tableHz);
   setStatus(`Afinação: ${scale.name}`);
 }
 

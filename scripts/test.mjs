@@ -25,6 +25,7 @@ import { decodeBleMidiPacket } from '../src/core/ble-midi-bridge.js';
 import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
 import { WorkletClockBridge } from '../src/core/worklet-clock-bridge.js';
 import { buildSfzDocument } from '../apps/tape/src/core/sayr-wave4-engine.js';
+import { NativeDawBridge, buildOscMessage, detectNativeHost } from '../src/core/native-daw-bridge.js';
 
 test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
   const ticks = [];
@@ -144,4 +145,19 @@ test('BLE MIDI Decoder e SuiteSessionRecorder: decodificação GATT e timeline g
   assert.equal(exported.schema, 'sayrsession/v1');
   assert.equal(exported.durationMs, 400);
   assert.equal(exported.events.length, 2);
+});
+
+test('NativeDawBridge: detecção de host, OSC 1.0, Ableton Link e MTS-ESP', async () => {
+  const host = detectNativeHost(null);
+  assert.equal(host.runtime, 'headless');
+  const pkt = buildOscMessage('sayr/macro/xy', [0.5, 0.8]);
+  assert.equal(pkt.address, '/sayr/macro/xy');
+  assert.equal(pkt.protocol, 'osc/1.0');
+
+  const bridge = new NativeDawBridge(null);
+  const res = await bridge.syncAbletonLink(120, true);
+  assert.equal(res.transport, 'web-queue');
+  assert.equal(res.packet.address, '/sayr/link/state');
+  const mts = await bridge.pushMtsEspTable('24-TET', new Array(128).fill(440));
+  assert.equal(mts.packet.args[1], 128);
 });
