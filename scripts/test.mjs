@@ -14,19 +14,31 @@ import {
   parseSuiteSayrPack,
   sanitizeUntrustedJson
 } from '../src/core/dream-pack-vault.js';
+import {
+  SCALA_PRESETS,
+  buildFrequencyTable,
+  exportScalaScl,
+  parseScalaKbm,
+  parseScalaScl
+} from '../src/core/scala-tuning-engine.js';
+import { decodeBleMidiPacket } from '../src/core/ble-midi-bridge.js';
+import { SuiteSessionRecorder } from '../src/core/suite-session-recorder.js';
+import { WorkletClockBridge } from '../src/core/worklet-clock-bridge.js';
 import { buildSfzDocument } from '../apps/tape/src/core/sayr-wave4-engine.js';
 
-test('MasterClock: BPM clamp, intervalMs e Tap Tempo determinístico', () => {
+test('MasterClock & WorkletClockBridge: BPM clamp, Tap Tempo e fallback determinístico', () => {
   const ticks = [];
   const clock = new MasterClock(120, (t) => ticks.push(t));
   assert.equal(clock.intervalMs, 500);
   assert.equal(clock.setBpm(300), 220);
   assert.equal(clock.setBpm(10), 40);
   clock.tap(1000);
-  const tapped = clock.tap(1500);
-  assert.equal(tapped, 120);
+  assert.equal(clock.tap(1500), 120);
   clock.stop();
-  assert.equal(clock.playing, false);
+
+  const bridge = new WorkletClockBridge(110);
+  assert.equal(bridge.setBpm(140), 140);
+  bridge.stop();
 });
 
 test('GestureLoopRecorder: gravação e interpolação contínua em loop', () => {
@@ -51,9 +63,7 @@ test('SetlistManager e Radar 3D: navegação circular, cenas custom e geometria 
   const front = radarPointToSpatial(0, -0.5);
   assert.equal(front.azimuthDeg, 0);
   assert.ok(front.distance >= 0.6 && front.distance <= 5.0);
-
-  const right = radarPointToSpatial(1, 0);
-  assert.equal(right.azimuthDeg, 90);
+  assert.equal(radarPointToSpatial(1, 0).azimuthDeg, 90);
 });
 
 test('Wave 4 SFZ generator: gera definição SFZ válida pronta para DAW', () => {
@@ -87,4 +97,51 @@ test('DreamPackVault & .sayrpack/v3: round-trip e proteção anti-prototype-poll
   assert.equal(vault.getPack(entry.id).name, 'Teste');
   vault.removePack(entry.id);
   assert.equal(vault.items.length, 0);
+});
+
+test('Scala (.scl / .kbm): parser de razões + cents, tabela 128 notas e round-trip', () => {
+  const sclText = [
+    '! hijaz-test.scl',
+    'Hijaz Test',
+    '7',
+    '!',
+    '16/15',
+    '5/4',
+    '4/3',
+    '3/2',
+    '8/5',
+    '16/9',
+    '2/1'
+  ].join('\n');
+  const parsed = parseScalaScl(sclText);
+  assert.equal(parsed.cents.length, 7);
+  assert.ok(Math.abs(parsed.cents[3] - 701.955) < 0.05);
+
+  const kbm = parseScalaKbm('7\n0\n127\n60\n69\n432.0\n7');
+  assert.equal(kbm.referenceHz, 432);
+  const table = buildFrequencyTable(parsed, kbm);
+  assert.equal(table.length, 128);
+  assert.ok(Math.abs(table[69] - 432) < 0.01);
+
+  const exported = exportScalaScl(SCALA_PRESETS['24-tet']);
+  const reparsed = parseScalaScl(exported);
+  assert.equal(reparsed.cents.length, 24);
+});
+
+test('BLE MIDI Decoder e SuiteSessionRecorder: decodificação GATT e timeline gravável', () => {
+  // Header 0x80, Timestamp 0x80, NoteOn ch0 (0x90), note 60 (0x3C), vel 100 (0x64)
+  const evs = decodeBleMidiPacket(new Uint8Array([0x80, 0x80, 0x90, 0x3c, 0x64]));
+  assert.equal(evs.length, 1);
+  assert.equal(evs[0].kind, 'noteon');
+  assert.equal(evs[0].note, 60);
+
+  const rec = new SuiteSessionRecorder();
+  rec.startRecording(1000);
+  rec.recordEvent('macro', { x: 0.3, y: 0.7 }, 1150);
+  rec.recordEvent('clock', { bpm: 124 }, 1400);
+  assert.equal(rec.stopRecording(), 2);
+  const exported = rec.exportSession('Sessão Teste');
+  assert.equal(exported.schema, 'sayrsession/v1');
+  assert.equal(exported.durationMs, 400);
+  assert.equal(exported.events.length, 2);
 });

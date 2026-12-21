@@ -1,10 +1,19 @@
 import {
   DEFAULT_SETLIST,
   GestureLoopRecorder,
-  MasterClock,
   SetlistManager,
   radarPointToSpatial
 } from './core/suite-engine.js';
+import { WorkletClockBridge } from './core/worklet-clock-bridge.js';
+import {
+  SCALA_PRESETS,
+  buildFrequencyTable,
+  exportScalaScl,
+  parseScalaKbm,
+  parseScalaScl
+} from './core/scala-tuning-engine.js';
+import { BleMidiBridge } from './core/ble-midi-bridge.js';
+import { SuiteSessionRecorder } from './core/suite-session-recorder.js';
 import { DREAM_THEMES, getLangPack } from './core/dream-i18n.js';
 import {
   DreamPackVault,
@@ -219,21 +228,22 @@ for (const btn of closeDrawerBtns) {
   });
 }
 
-// ── Master Clock ──
-const clock = new MasterClock(100, (tick) => {
+// ── Master Clock (AudioWorklet zero-jitter com fallback automático) ──
+const sessionRecorder = new SuiteSessionRecorder();
+const clock = new WorkletClockBridge(100, (tick) => {
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'clock', ...tick });
-  if (tick.playing && elClockLed) {
+  if (tick.playing && tick.isQuarter && elClockLed) {
     elClockLed.classList.add('is-beat');
     setTimeout(() => elClockLed.classList.remove('is-beat'), 110);
   }
 });
 
-btnClockToggle?.addEventListener('click', () => {
-  const playing = clock.toggle();
+btnClockToggle?.addEventListener('click', async () => {
+  const playing = await clock.toggle();
   const pack = getLangPack(state.lang);
   btnClockToggle.textContent = playing ? pack.clockStop : pack.clockPlay;
   btnClockToggle.classList.toggle('is-active', playing);
-  setStatus(playing ? `Clock Mestre ${clock.bpm} BPM` : 'Clock Mestre pausado');
+  setStatus(playing ? `Clock ${clock.mode === 'worklet' ? 'AudioWorklet' : 'Mestre'} ${clock.bpm} BPM` : 'Clock Mestre pausado');
 });
 
 rngClockBpm?.addEventListener('input', () => {
@@ -259,6 +269,7 @@ function broadcastMacro(x, y) {
   if (valMacroX) valMacroX.textContent = `X: ${Math.round(state.macroX * 100)}%`;
   if (valMacroY) valMacroY.textContent = `Y: ${Math.round(state.macroY * 100)}%`;
   syncChannel?.postMessage({ source: SUITE_SLUG, type: 'macro', x: state.macroX, y: state.macroY });
+  sessionRecorder.recordEvent('macro', { x: state.macroX, y: state.macroY });
 }
 
 function drawXyPad() {
@@ -605,7 +616,8 @@ function renderDiagnostics() {
     ['BroadcastChannel Sync', typeof BroadcastChannel !== 'undefined' ? 'sayr-sync-v1 ativo' : 'Indisponível'],
     ['Live In (getUserMedia)', navigator.mediaDevices?.getUserMedia ? 'Disponível' : 'Indisponível'],
     ['Web MIDI', typeof navigator.requestMIDIAccess === 'function' ? 'Disponível' : 'Indisponível'],
-    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v2' : 'Indisponível']
+    ['Service Worker PWA', 'serviceWorker' in navigator ? 'sayr-dream-suite-v3' : 'Indisponível'],
+    ['BLE MIDI (Web Bluetooth)', navigator.bluetooth ? 'Disponível' : 'Indisponível']
   ];
   for (const [k, v] of caps) {
     const card = document.createElement('div');
@@ -681,4 +693,144 @@ renderSetlist();
 renderVault();
 renderDiagnostics();
 requestAnimationFrame(animLoop);
-console.info(`[${SUITE_SLUG}] v2.2.0 pronta (Paridade Fase 1: 16 temas, 6 idiomas, Cofre .sayrpack, Hub MIDI/Sync).`);
+// ── Fase 2: Scala (.scl/.kbm), BLE MIDI e Timeline Session Recorder ──
+const selScalaPreset = document.getElementById('sel-scala-preset');
+const inpScalaScl = document.getElementById('inp-scala-scl');
+const inpScalaKbm = document.getElementById('inp-scala-kbm');
+const btnScalaExport = document.getElementById('btn-scala-export');
+const valScalaInfo = document.getElementById('val-scala-info');
+const btnBleMidi = document.getElementById('btn-ble-midi');
+const btnSessionRec = document.getElementById('btn-session-rec');
+const btnSessionReplay = document.getElementById('btn-session-replay');
+const btnSessionExport = document.getElementById('btn-session-export');
+
+let activeScale = SCALA_PRESETS['24-tet'];
+let activeKbm = null;
+
+function applyScalaTuning(scale, kbm = activeKbm) {
+  activeScale = scale;
+  activeKbm = kbm;
+  const tableHz = buildFrequencyTable(scale, kbm);
+  const refHz = kbm?.referenceHz || 440;
+  if (valScalaInfo) valScalaInfo.textContent = `${scale.name} (${scale.cents.length} graus) · A4=${refHz}Hz`;
+  syncChannel?.postMessage({ source: SUITE_SLUG, type: 'tuning-sync', name: scale.name, refHz, tableHz });
+  sessionRecorder.recordEvent('tuning', { name: scale.name, refHz });
+  setStatus(`Afinação: ${scale.name}`);
+}
+
+if (selScalaPreset) {
+  selScalaPreset.replaceChildren();
+  for (const [id, sc] of Object.entries(SCALA_PRESETS)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = sc.name;
+    selScalaPreset.appendChild(opt);
+  }
+  selScalaPreset.value = '24-tet';
+  selScalaPreset.addEventListener('change', () => {
+    const sc = SCALA_PRESETS[selScalaPreset.value];
+    if (sc) applyScalaTuning(sc);
+  });
+}
+
+inpScalaScl?.addEventListener('change', async () => {
+  const f = inpScalaScl.files?.[0];
+  if (!f) return;
+  try {
+    applyScalaTuning(parseScalaScl(await f.text()));
+  } catch (err) {
+    setStatus(`Erro .scl: ${err.message}`);
+  } finally {
+    inpScalaScl.value = '';
+  }
+});
+
+inpScalaKbm?.addEventListener('change', async () => {
+  const f = inpScalaKbm.files?.[0];
+  if (!f) return;
+  try {
+    applyScalaTuning(activeScale, parseScalaKbm(await f.text()));
+  } catch (err) {
+    setStatus(`Erro .kbm: ${err.message}`);
+  } finally {
+    inpScalaKbm.value = '';
+  }
+});
+
+btnScalaExport?.addEventListener('click', () => {
+  const text = exportScalaScl(activeScale);
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = 'sayr-dream-scale.scl';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus('Arquivo .scl exportado');
+});
+
+const bleMidi = new BleMidiBridge(
+  (events) => syncChannel?.postMessage({ source: SUITE_SLUG, type: 'ble-midi', events }),
+  (msg) => setStatus(msg)
+);
+
+btnBleMidi?.addEventListener('click', async () => {
+  if (!bleMidi.connected) {
+    const ok = await bleMidi.connect();
+    btnBleMidi.classList.toggle('is-active', ok);
+    if (ok) btnBleMidi.textContent = '📶 BLE MIDI Conectado';
+  } else {
+    bleMidi.disconnect();
+    btnBleMidi.classList.remove('is-active');
+    btnBleMidi.textContent = '📶 Conectar BLE MIDI';
+  }
+});
+
+btnSessionRec?.addEventListener('click', () => {
+  if (!sessionRecorder.recording) {
+    sessionRecorder.startRecording();
+    btnSessionRec.textContent = '■ Parar Timeline';
+    btnSessionRec.classList.add('is-recording');
+    setStatus('Gravando timeline da sessão…');
+  } else {
+    const count = sessionRecorder.stopRecording();
+    btnSessionRec.textContent = '⏺ Gravar Timeline';
+    btnSessionRec.classList.remove('is-recording');
+    setStatus(`Timeline gravada (${count} eventos)`);
+  }
+});
+
+btnSessionReplay?.addEventListener('click', () => {
+  if (sessionRecorder.replaying) {
+    sessionRecorder.stopReplay();
+    btnSessionReplay.textContent = '▶ Reproduzir';
+    setStatus('Reprodução interrompida');
+    return;
+  }
+  const ok = sessionRecorder.replay((ev) => {
+    if (ev.type === 'macro') broadcastMacro(ev.payload.x, ev.payload.y);
+  }, () => {
+    btnSessionReplay.textContent = '▶ Reproduzir';
+    setStatus('Reprodução da timeline concluída');
+  });
+  if (ok) {
+    btnSessionReplay.textContent = '■ Parar Replay';
+    setStatus('Reproduzindo timeline da sessão…');
+  } else {
+    setStatus('Grave uma timeline antes de reproduzir');
+  }
+});
+
+btnSessionExport?.addEventListener('click', () => {
+  const data = sessionRecorder.exportSession(`Dream Timeline (${clock.bpm} BPM)`);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = 'sayr-dream-session.sayrsession.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus('.sayrsession.json exportado');
+});
+
+console.info(`[${SUITE_SLUG}] v2.3.0 pronta (Paridade Fase 2: AudioWorklet Clock, Scala .scl/.kbm, BLE MIDI, Session Recorder, Smoke E2E).`);

@@ -15,7 +15,7 @@
       <div class="suite-brand">
         <img src="assets/icon.svg" alt="Sayr Dream Suite" class="suite-logo" />
         <div class="suite-titles">
-          <span class="suite-kicker">SAYR AUDIO LABS · v2.2</span>
+          <span class="suite-kicker">SAYR AUDIO LABS · v2.3</span>
           <span class="suite-name">Sayr Dream Suite</span>
         </div>
         <span id="suite-status" class="suite-status">4 Motores Conectados</span>
@@ -149,6 +149,11 @@
       <button id="btn-vault-export" type="button" class="suite-pill">Exportar .sayrpack</button>
       <label class="suite-pill">Importar<input id="inp-vault-import" type="file" accept=".sayrpack,.json" hidden /></label>
     </div>
+    <div class="drawer-actions">
+      <button id="btn-session-rec" type="button" class="suite-pill">⏺ Gravar Timeline</button>
+      <button id="btn-session-replay" type="button" class="suite-pill">▶ Reproduzir</button>
+      <button id="btn-session-export" type="button" class="suite-pill">Exportar .sayrsession</button>
+    </div>
     <div id="vault-list" class="setlist-list"></div>
   </aside>
 
@@ -159,8 +164,19 @@
       <button type="button" class="drawer-close" data-close-drawer>×</button>
     </div>
     <div id="diag-capabilities" class="patch-cards"></div>
+    <div class="patch-card">
+      <strong>🎼 Afinação Scala (.scl / .kbm)</strong>
+      <div class="drawer-actions">
+        <select id="sel-scala-preset" class="suite-select" aria-label="Afinação Scala"></select>
+        <label class="suite-pill">Abrir .scl<input id="inp-scala-scl" type="file" accept=".scl" hidden /></label>
+        <label class="suite-pill">Abrir .kbm<input id="inp-scala-kbm" type="file" accept=".kbm" hidden /></label>
+        <button id="btn-scala-export" type="button" class="suite-pill">Exportar .scl</button>
+      </div>
+      <span id="val-scala-info">24-TET (Quartos de Tom) · A4=440Hz</span>
+    </div>
     <div class="drawer-actions">
       <button id="btn-diag-midi" type="button" class="suite-pill">🎹 Escanear Web MIDI</button>
+      <button id="btn-ble-midi" type="button" class="suite-pill suite-pill-accent">📶 Conectar BLE MIDI</button>
     </div>
     <div id="diag-midi-list" class="patch-cards"></div>
     <div id="diag-sync-log" class="patch-card">Aguardando eventos em sayr-sync-v1…</div>
