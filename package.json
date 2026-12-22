@@ -1,9 +1,9 @@
 {
   "name": "app-sayr-dream-suite",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "type": "module",
-  "description": "Sayr Dream Suite v4.0.0 (ADR-003 Fase A) — Estação modular unificada (Tape, Kinetix, Body, Optic) com núcleo C++20 v2 (Host/Iqa' Sync, Modal Pitch Lock + IR Export, Per-Voice MPE + ADSR/SVF, Multi-Partícula + Modulador CC), Shared Vault, Tauri v2 e AUv3.",
+  "description": "Sayr Dream Suite v4.1.0 (ADR-003 Ciclo 3) — Estação modular unificada (Tape, Kinetix, Body, Optic) com núcleo C++20 v4.1 (Loops Polimétricos de Iqa' + Varispeed 24-TET, Optic Sidechain Spectral Filter 16 bandas, Kinetix Audio-Driven Physics, Modal Pitch Lock + IR Export), Shared Vault, Tauri v2 e AUv3.",
   "scripts": {
     "test": "node --test scripts/test.mjs",
     "test:dsp": "bash scripts/test-native-dsp.sh",

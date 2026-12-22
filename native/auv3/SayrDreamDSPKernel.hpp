@@ -194,6 +194,18 @@ class TapeEngine {
     beatsPerCycle_.store(std::clamp(beatsPerCycle, 2, 16), std::memory_order_relaxed);
   }
 
+  /// v4.1 (Ciclo 3): Loops polimétricos em Iqa' (0=Livre, 1=Sama'i 10/8, 2=Aksak 9/8, 3=Dawr Hindi 7/8, 4=Jurjina 10/16, 5=Maqsum 4/4) + Varispeed quantizado 24-TET.
+  void setIqaPolymetricMode(int iqaPreset, bool quantizeVarispeed24TET) noexcept {
+    const int p = std::clamp(iqaPreset, 0, 5);
+    iqaPreset_.store(p, std::memory_order_relaxed);
+    quantizeVarispeed24_.store(quantizeVarispeed24TET, std::memory_order_relaxed);
+    if (p == 1) { hostSync_.store(true, std::memory_order_relaxed); beatsPerCycle_.store(10, std::memory_order_relaxed); }
+    else if (p == 2) { hostSync_.store(true, std::memory_order_relaxed); beatsPerCycle_.store(9, std::memory_order_relaxed); }
+    else if (p == 3) { hostSync_.store(true, std::memory_order_relaxed); beatsPerCycle_.store(7, std::memory_order_relaxed); }
+    else if (p == 4) { hostSync_.store(true, std::memory_order_relaxed); beatsPerCycle_.store(5, std::memory_order_relaxed); }
+    else if (p == 5) { hostSync_.store(true, std::memory_order_relaxed); beatsPerCycle_.store(4, std::memory_order_relaxed); }
+  }
+
   void setFreeze(bool enabled) noexcept {
     freeze_.store(enabled, std::memory_order_relaxed);
   }
@@ -210,7 +222,13 @@ class TapeEngine {
   void processBlock(const float* inL, const float* inR, float* outL, float* outR, int frameCount) noexcept {
     if (!outL || !outR || frameCount <= 0) return;
 
-    smSpeed_.setTarget(static_cast<double>(speed_.load(std::memory_order_relaxed)));
+    double targetSpeed = static_cast<double>(speed_.load(std::memory_order_relaxed));
+    if (quantizeVarispeed24_.load(std::memory_order_relaxed) && std::abs(targetSpeed) > 0.08) {
+      const double sign = targetSpeed < 0.0 ? -1.0 : 1.0;
+      const double qSteps = std::round(24.0 * std::log2(std::abs(targetSpeed)));
+      targetSpeed = sign * std::clamp(std::pow(2.0, qSteps / 24.0), 0.25, 2.0);
+    }
+    smSpeed_.setTarget(targetSpeed);
     smFeedback_.setTarget(static_cast<double>(feedback_.load(std::memory_order_relaxed)));
     smWear_.setTarget(static_cast<double>(wear_.load(std::memory_order_relaxed)));
     smCrosstalk_.setTarget(static_cast<double>(crosstalk_.load(std::memory_order_relaxed)));
@@ -223,15 +241,23 @@ class TapeEngine {
 
     // Sincronização de comprimento de rolo ao ciclo BPM/Iqa' do host (RT-safe, sem realocação)
     static constexpr std::array<double, kTapeReels> kDefaultSec{0.62, 1.06, 1.42, 2.26};
-    static constexpr std::array<double, kTapeReels> kSyncMultipliers{0.25, 0.50, 0.75, 1.00};
+    static constexpr std::array<std::array<double, kTapeReels>, 6> kIqaMultipliers{{
+        {0.25, 0.50, 0.75, 1.00},
+        {0.30, 0.50, 0.70, 1.00},
+        {0.222, 0.444, 0.667, 1.00},
+        {0.428, 0.714, 0.857, 1.00},
+        {0.30, 0.60, 0.80, 1.00},
+        {0.25, 0.50, 0.75, 1.00}
+    }};
     const bool syncOn = hostSync_.load(std::memory_order_relaxed);
+    const int iqaP = iqaPreset_.load(std::memory_order_relaxed);
     const double bpm = hostBpm_.load(std::memory_order_relaxed);
     const int bpc = beatsPerCycle_.load(std::memory_order_relaxed);
     const double cycleSec = (60.0 / std::max(30.0, bpm)) * static_cast<double>(bpc);
     const std::size_t cap = (maxLen_ > 32) ? (maxLen_ - 16) : 256;
 
     for (std::size_t r = 0; r < kTapeReels; ++r) {
-      const double targetSec = syncOn ? (cycleSec * kSyncMultipliers[r]) : kDefaultSec[r];
+      const double targetSec = syncOn ? (cycleSec * kIqaMultipliers[static_cast<std::size_t>(iqaP)][r]) : kDefaultSec[r];
       const std::size_t targetLen = std::clamp<std::size_t>(
           static_cast<std::size_t>(sr_ * targetSec), 256, cap);
       reelLen_[r] = targetLen;
@@ -409,6 +435,8 @@ class TapeEngine {
   std::atomic<bool> hostSync_{false};
   std::atomic<double> hostBpm_{112.0};
   std::atomic<int> beatsPerCycle_{8};
+  std::atomic<int> iqaPreset_{0};
+  std::atomic<bool> quantizeVarispeed24_{false};
   std::atomic<bool> freeze_{false};
   std::atomic<float> peakLevel_{0.0f};
   std::array<std::atomic<float>, kTapeReels> reelPhaseNorm_{};
@@ -851,6 +879,73 @@ class OpticEngine {
     }
   }
 
+  /// v4.1 (Ciclo 3): Sidechain Spectral Filter — filtra áudio real (Oud/guitarra) por 16 bandas 24-TET/Scala.
+  void setSidechainSpectral(float sidechainMix, int rootPitchClass, int maqamIndex) noexcept {
+    sidechainMix_.store(std::clamp(static_cast<float>(sanitizeDouble(sidechainMix, 0.0)), 0.0f, 1.0f), std::memory_order_relaxed);
+    scRootPc_.store(((rootPitchClass % 12) + 12) % 12, std::memory_order_relaxed);
+    scMaqamIdx_.store(std::clamp(maqamIndex, 0, 4), std::memory_order_relaxed);
+  }
+
+  void processSidechain(const float* inL, const float* inR, float* outL, float* outR, int frameCount, const MicrotonalTuningTable* tuning) noexcept {
+    if (!outL || !outR || frameCount <= 0) return;
+    render(outL, outR, frameCount);
+    const double scMix = static_cast<double>(sidechainMix_.load(std::memory_order_relaxed));
+    if (!inL || scMix <= 0.002) return;
+
+    static constexpr std::array<std::array<int, 7>, 5> kMaqamQ{{
+        {0, 4, 7, 10, 14, 18, 21},
+        {0, 3, 6, 10, 14, 16, 20},
+        {0, 2, 8, 10, 14, 16, 20},
+        {0, 3, 6, 8, 12, 16, 20},
+        {0, 4, 6, 10, 14, 16, 22}
+    }};
+    const int rootPc = scRootPc_.load(std::memory_order_relaxed);
+    const int mq = scMaqamIdx_.load(std::memory_order_relaxed);
+    const double bright = static_cast<double>(brightness_.load(std::memory_order_relaxed));
+    const double baseHz = 130.81278265 * std::pow(2.0, static_cast<double>(rootPc) / 12.0);
+    const double r = 0.986;
+    std::array<double, 16> a1{};
+    std::array<double, 16> a2{};
+    std::array<double, 16> wBand{};
+    for (std::size_t b = 0; b < 16; ++b) {
+      double f = 220.0;
+      if (tuning && tuning->hasCustomScala()) {
+        const uint8_t midi = static_cast<uint8_t>(std::clamp<int>(48 + rootPc + static_cast<int>(b * 2), 24, 108));
+        f = tuning->frequencyForMidi(midi);
+      } else {
+        const int q = kMaqamQ[static_cast<std::size_t>(mq)][b % 7] + static_cast<int>(b / 7) * 24;
+        f = baseHz * std::pow(2.0, static_cast<double>(q) / 24.0);
+      }
+      f = std::clamp(f, 55.0, sr_ * 0.42);
+      const double w = kTwoPi * f / sr_;
+      a1[b] = -2.0 * r * std::cos(w);
+      a2[b] = r * r;
+      wBand[b] = (1.0 - r) * std::pow(1.0 / (1.0 + static_cast<double>(b) * 0.25), 1.3 - 0.7 * bright);
+    }
+
+    float blkPeak = peakLevel_.load(std::memory_order_relaxed);
+    for (int i = 0; i < frameCount; ++i) {
+      const double xL = sanitizeDouble(inL[i]);
+      const double xR = inR ? sanitizeDouble(inR[i]) : xL;
+      const double mono = 0.5 * (xL + xR);
+      double specL = 0.0;
+      double specR = 0.0;
+      for (std::size_t b = 0; b < 16; ++b) {
+        const double y = mono * wBand[b] - a1[b] * scY1_[b] - a2[b] * scY2_[b];
+        scY2_[b] = scY1_[b];
+        scY1_[b] = std::isfinite(y) ? std::clamp(y, -4.0, 4.0) : 0.0;
+        if ((b & 1) == 0) { specL += scY1_[b] * 0.68; specR += scY1_[b] * 0.32; }
+        else { specL += scY1_[b] * 0.32; specR += scY1_[b] * 0.68; }
+      }
+      const float yL = clampPeak(static_cast<float>(outL[i] + specL * scMix * 1.45));
+      const float yR = clampPeak(static_cast<float>(outR[i] + specR * scMix * 1.45));
+      outL[i] = yL;
+      outR[i] = yR;
+      blkPeak = std::fmax(blkPeak, std::fmax(std::fabs(yL), std::fabs(yR)));
+    }
+    peakLevel_.store(blkPeak, std::memory_order_relaxed);
+  }
+
   [[nodiscard]] float getPeakLevel() const noexcept {
     return peakLevel_.load(std::memory_order_relaxed);
   }
@@ -1040,6 +1135,11 @@ class OpticEngine {
   std::atomic<float> releaseSec_{0.42f};
   std::atomic<float> filterCutoffHz_{7200.0f};
   std::atomic<float> filterResonance_{0.25f};
+  std::atomic<float> sidechainMix_{0.0f};
+  std::atomic<int> scRootPc_{0};
+  std::atomic<int> scMaqamIdx_{0};
+  std::array<double, 16> scY1_{};
+  std::array<double, 16> scY2_{};
   std::atomic<float> peakLevel_{0.0f};
   std::atomic<int> activeVoiceCount_{0};
 };
@@ -1124,6 +1224,44 @@ class KinetixEngine {
     hostPlaying_.store(isPlaying, std::memory_order_relaxed);
     hostBpm_.store(std::clamp(sanitizeDouble(bpm, 112.0), 30.0, 280.0), std::memory_order_relaxed);
     quantizeDiv_.store(std::clamp(quantizeDiv, 0, 4), std::memory_order_relaxed);
+  }
+
+  /// v4.1 (Ciclo 3): Audio-Driven Physics — ataques reais (risha/palheta) injetam impulso nas partículas.
+  void setAudioTriggerConfig(float sensitivity, float thresholdDb) noexcept {
+    audioSensitivity_.store(std::clamp(static_cast<float>(sanitizeDouble(sensitivity, 0.75)), 0.0f, 2.0f), std::memory_order_relaxed);
+    audioThreshDb_.store(std::clamp(static_cast<float>(sanitizeDouble(thresholdDb, -34.0)), -60.0f, -6.0f), std::memory_order_relaxed);
+  }
+
+  int32_t feedAudioBlock(const float* inL, const float* inR, int frameCount, double sampleRate) noexcept {
+    if (!inL || frameCount <= 0) return 0;
+    const double sens = static_cast<double>(audioSensitivity_.load(std::memory_order_relaxed));
+    if (sens <= 0.01) return 0;
+    const double threshLin = std::pow(10.0, static_cast<double>(audioThreshDb_.load(std::memory_order_relaxed)) / 20.0);
+    const double sr = std::clamp(sanitizeDouble(sampleRate, 48000.0), 8000.0, 192000.0);
+    int32_t impulses = 0;
+    for (int i = 0; i < frameCount; ++i) {
+      const double sL = sanitizeDouble(inL[i]);
+      const double sR = inR ? sanitizeDouble(inR[i]) : sL;
+      const double absM = 0.5 * (std::fabs(sL) + std::fabs(sR));
+      audioEnvFast_ = audioEnvFast_ * 0.94 + absM * 0.06;
+      audioEnvSlow_ = audioEnvSlow_ * 0.996 + absM * 0.004;
+      audioCooldownSec_ = std::max(0.0, audioCooldownSec_ - (1.0 / sr));
+      if (audioCooldownSec_ <= 0.0 && audioEnvFast_ > threshLin && audioEnvFast_ > audioEnvSlow_ * 2.1 + threshLin * 0.5) {
+        const double kick = std::clamp(audioEnvFast_ * 2.2 * sens, 0.25, 1.8);
+        const int pCount = particleCount_.load(std::memory_order_relaxed);
+        for (int p = 0; p < pCount; ++p) {
+          auto& pt = particles_[static_cast<std::size_t>(p)];
+          const double angle = 0.785398 + static_cast<double>(p) * 1.570796;
+          pt.vx = std::clamp(pt.vx + std::cos(angle) * kick, -2.8, 2.8);
+          pt.vy = std::clamp(pt.vy + std::sin(angle) * kick, -2.8, 2.8);
+          pt.pendingHit = true;
+          pt.pendingSpeed = std::hypot(pt.vx, pt.vy);
+        }
+        audioCooldownSec_ = 0.065;
+        ++impulses;
+      }
+    }
+    return impulses;
   }
 
   /// Compatibilidade v1: avança simulação e retorna até 1 evento Note-On MPE.
@@ -1373,6 +1511,11 @@ class KinetixEngine {
   std::atomic<bool> hostPlaying_{true};
   std::atomic<double> hostBpm_{112.0};
   std::atomic<int> quantizeDiv_{0};
+  std::atomic<float> audioSensitivity_{0.75f};
+  std::atomic<float> audioThreshDb_{-34.0f};
+  double audioEnvFast_{0.0};
+  double audioEnvSlow_{0.0};
+  double audioCooldownSec_{0.0};
 };
 
 // ============================================================================

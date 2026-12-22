@@ -50,6 +50,11 @@ void sayr_dream_tape_set_host_sync(SayrDreamKernelHandle* handle, int32_t enable
     handle->kernel.tape().setHostSync(enabled != 0, bpm, beatsPerCycle);
 }
 
+void sayr_dream_tape_set_iqa_mode(SayrDreamKernelHandle* handle, int32_t iqaPreset, int32_t quantizeVarispeed24TET) {
+    if (!handle) return;
+    handle->kernel.tape().setIqaPolymetricMode(iqaPreset, quantizeVarispeed24TET != 0);
+}
+
 void sayr_dream_tape_process(SayrDreamKernelHandle* handle, const float* inL, const float* inR, float* outL, float* outR, int32_t frameCount) {
     if (!handle) return;
     handle->kernel.tape().processBlock(inL, inR, outL, outR, frameCount);
@@ -172,6 +177,16 @@ void sayr_dream_optic_mpe_pressure(SayrDreamKernelHandle* handle, uint8_t mpeCha
     handle->kernel.optic().mpeSetPressure(mpeChannel, pressureNorm);
 }
 
+void sayr_dream_optic_set_sidechain(SayrDreamKernelHandle* handle, float sidechainMix, int32_t rootPitchClass, int32_t maqamIndex) {
+    if (!handle) return;
+    handle->kernel.optic().setSidechainSpectral(sidechainMix, rootPitchClass, maqamIndex);
+}
+
+void sayr_dream_optic_process_sidechain(SayrDreamKernelHandle* handle, const float* inL, const float* inR, float* outL, float* outR, int32_t frameCount) {
+    if (!handle) return;
+    handle->kernel.optic().processSidechain(inL, inR, outL, outR, frameCount, &handle->kernel.tuning());
+}
+
 void sayr_dream_optic_render(SayrDreamKernelHandle* handle, float* outL, float* outR, int32_t frameCount) {
     if (!handle) return;
     handle->kernel.optic().render(outL, outR, frameCount);
@@ -206,6 +221,16 @@ void sayr_dream_kinetix_set_extended(SayrDreamKernelHandle* handle, int32_t part
 void sayr_dream_kinetix_set_transport(SayrDreamKernelHandle* handle, int32_t syncToHost, int32_t isPlaying, double bpm, int32_t quantizeDiv) {
     if (!handle) return;
     handle->kernel.kinetix().setTransport(syncToHost != 0, isPlaying != 0, bpm, quantizeDiv);
+}
+
+void sayr_dream_kinetix_set_audio_trigger(SayrDreamKernelHandle* handle, float sensitivity, float thresholdDb) {
+    if (!handle) return;
+    handle->kernel.kinetix().setAudioTriggerConfig(sensitivity, thresholdDb);
+}
+
+int32_t sayr_dream_kinetix_feed_audio(SayrDreamKernelHandle* handle, const float* inL, const float* inR, int32_t frameCount, double sampleRate) {
+    if (!handle) return 0;
+    return handle->kernel.kinetix().feedAudioBlock(inL, inR, frameCount, sampleRate);
 }
 
 int32_t sayr_dream_kinetix_step(SayrDreamKernelHandle* handle, double deltaSec, SayrDreamKinetixEvent* outEvent) {

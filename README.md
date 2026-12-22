@@ -1,13 +1,13 @@
-# Sayr Dream Suite (v4.0.0 · ADR-003)
+# Sayr Dream Suite (v4.1.0 · ADR-003 Ciclo 3)
 
-Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v4.0.0`, Pilar 3 · *Sayr Labs*), integrando em uma única interface PWA/Tauri v2 offline-first os quatro motores experimentais e compartilhando o núcleo C++20 lock-free `SayrDreamDSPKernel.hpp` com os 4 plugins AUv3 correspondentes em `sayr-studio-macos` (`v47.0.0`, 8 AUv3s no total):
+Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v4.1.0`, Pilar 3 · *Sayr Labs*), integrando em uma única interface PWA/Tauri v2 offline-first os quatro motores experimentais e compartilhando o núcleo C++20 lock-free `SayrDreamDSPKernel.hpp` com os 4 plugins AUv3 correspondentes em `sayr-studio-macos` (`v48.0.0`, 8 AUv3s no total):
 
-1. **Sayr Tape (`aufx/stpe` · Processador de Áudio & Live Tape Looper)** — 4 rolos magnéticos Hermite, Host/Iqa' Sync, Feedback HPF, hiss, varispeed, oxidação alquímica e *freeze*.
+1. **Sayr Tape (`aufx/stpe` · Processador de Áudio & Live Tape Looper)** — 4 rolos magnéticos Hermite, Host/Iqa' Sync, **Loops Polimétricos de Iqa' (`10/8 Sama'i`, `9/8 Aksak`, `7/8 Dawr Hindi`, `10/16 Jurjina`, `4/4 Maqsum`)**, varispeed quantizado em **24-TET**, Feedback HPF, hiss, oxidação alquímica e *freeze*.
 2. **Sayr Body (`aufx/sbdy` · Processador Modal Acústico & IR)** — Relicário modal 16 modos com *Modal Pitch Lock*, FDN Householder 8ch, excitação por impulso/MIDI e exportação direta de IR 2048-tap para `SayrSharedVault/shared-irs/`.
-3. **Sayr Optic (`aumu/sopt` · Instrumento Digital Aditivo Microtonal)** — 32/128 parciais aditivos em 6 paletas espectrais, ADSR, filtro ZDF SVF, Per-Voice MPE e tabela Scala 128 notas.
-4. **Sayr Kinetix (`aumi/sknx` · Modulador & Gerador MIDI-MPE / CC / OSC)** — Física multi-partícula (Pêndulos, Órbitas, Colisões) com Gate Note-Off, quantização 24-TET/Scala e modulação contínua CC74/CC1/CC11.
+3. **Sayr Optic (`aumu/sopt` · Instrumento Digital Aditivo Microtonal & Filtro Espectral)** — 32/128 parciais aditivos em 6 paletas espectrais, ADSR, filtro ZDF SVF, Per-Voice MPE, tabela Scala 128 notas e **Sidechain Spectral Filter de 16 bandas** afinadas no Maqam/Scala ativo.
+4. **Sayr Kinetix (`aumi/sknx` · Modulador & Gerador MIDI-MPE / CC / OSC)** — Física multi-partícula (Pêndulos, Órbitas, Colisões) com Gate Note-Off, **Audio-Driven Physics** (envelope-follower para injeção cinética por áudio real), quantização 24-TET/Scala e modulação contínua CC74/CC1/CC11.
 
-## Recursos da Suite (v4.0.0)
+## Recursos da Suite (v4.1.0)
 
 - **Paleta de Comandos (`⌘K` / `Ctrl+K`) + 3 Perfis de Onboarding**: acesso instantâneo (inclusive com foco dentro dos iframes) a layouts, escalas Scala, temas Atelier e 3 perfis prontos (*Oudista & Maqam*, *Escultor Espectral*, *Performance ao Vivo*).
 - **16 Temas Canônicos Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR)**: sincronização completa de paleta entre o shell da suíte e os 4 motores embarcados.
