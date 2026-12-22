@@ -1,13 +1,13 @@
-# Sayr Dream Suite
+# Sayr Dream Suite (v4.0.0 · ADR-003)
 
-Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v3.8.0`, Pilar 3 · *Sayr Labs*), integrando em uma única interface PWA offline-first os quatro instrumentos experimentais e compartilhando o núcleo C++20 lock-free com os plugins AUv3 do Pilar 2:
+Estação modular unificada de síntese e escultura sonora do **Sayr Audio Labs** (`v4.0.0`, Pilar 3 · *Sayr Labs*), integrando em uma única interface PWA/Tauri v2 offline-first os quatro motores experimentais e compartilhando o núcleo C++20 lock-free `SayrDreamDSPKernel.hpp` com os 4 plugins AUv3 correspondentes em `sayr-studio-macos` (`v47.0.0`, 8 AUv3s no total):
 
-1. **Sayr Tape** — Órbitas magnéticas, crosstalk entre cabeças, cânone de cabeça dupla, oxidação alquímica e *splice* de rolo.
-2. **Sayr Kinetix** — Física sonora microtonal 24-TET com colisões elásticas cruzadas (Pêndulos ↔ Órbitas ↔ Partículas), campos de força (*Atrator*, *Repulsor*, *Vórtice*) e gravação `.MID`.
-3. **Sayr Body** — Relicário modal 3D com Dual-Convolver, excitador contínuo por fricção (*Arco*), *Freeze* espectral e exportação direta para `SayrSharedVault/shared-irs/`.
-4. **Sayr Optic** — Prancheta prismática de 128 parciais aditivos com *Vida Orgânica*, transformações generativas de traço (*Eco*, *Retrógrado*, *Harm 24*) e extrator **Imagem → Partitura Espectral**.
+1. **Sayr Tape (`aufx/stpe` · Processador de Áudio & Live Tape Looper)** — 4 rolos magnéticos Hermite, Host/Iqa' Sync, Feedback HPF, hiss, varispeed, oxidação alquímica e *freeze*.
+2. **Sayr Body (`aufx/sbdy` · Processador Modal Acústico & IR)** — Relicário modal 16 modos com *Modal Pitch Lock*, FDN Householder 8ch, excitação por impulso/MIDI e exportação direta de IR 2048-tap para `SayrSharedVault/shared-irs/`.
+3. **Sayr Optic (`aumu/sopt` · Instrumento Digital Aditivo Microtonal)** — 32/128 parciais aditivos em 6 paletas espectrais, ADSR, filtro ZDF SVF, Per-Voice MPE e tabela Scala 128 notas.
+4. **Sayr Kinetix (`aumi/sknx` · Modulador & Gerador MIDI-MPE / CC / OSC)** — Física multi-partícula (Pêndulos, Órbitas, Colisões) com Gate Note-Off, quantização 24-TET/Scala e modulação contínua CC74/CC1/CC11.
 
-## Recursos da Suite (v3.8.0)
+## Recursos da Suite (v4.0.0)
 
 - **Paleta de Comandos (`⌘K` / `Ctrl+K`) + 3 Perfis de Onboarding**: acesso instantâneo (inclusive com foco dentro dos iframes) a layouts, escalas Scala, temas Atelier e 3 perfis prontos (*Oudista & Maqam*, *Escultor Espectral*, *Performance ao Vivo*).
 - **16 Temas Canônicos Atelier + 6 Idiomas (PT/EN/ES/FR/AR-RTL/TR)**: sincronização completa de paleta entre o shell da suíte e os 4 motores embarcados.
